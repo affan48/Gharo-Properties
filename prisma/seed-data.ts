@@ -6,6 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { allDefaultSections, defaultChapters, defaultLandProjects, defaultNavigation, defaultSeo, defaultSettings, SYSTEM_PAGES } from "../src/lib/content/defaults";
+import { DEFAULT_POLICIES, policyContent } from "../src/lib/content/policies";
 import { properties } from "../src/data/properties";
 import { rentals } from "../src/data/rentals";
 import { services } from "../src/data/services";
@@ -106,6 +107,19 @@ export function seedStatements(): string[] {
         updated_at: NOW,
       })
     );
+  // Legal pages (kind = policy): published with a visible "draft pending legal review" notice
+  for (const p of DEFAULT_POLICIES) {
+    out.push(
+      insert("pages", { id: sid(`page:${p.slug}`), slug: p.slug, title: p.title, is_system: false, kind: "policy", footer_label: p.footerLabel, show_in_footer: true, footer_position: p.position, status: "published", position: 100 + p.position, created_at: NOW, updated_at: NOW })
+    );
+    const content = policyContent(p);
+    out.push(
+      insert("page_sections", {
+        id: sid(`section:${p.slug}:policy`), page_id: sid(`page:${p.slug}`), key: "policy", type: "policy", position: 0, visible: true, content, published_at: NOW,
+        draft_content: content, draft_visible: true, draft_position: 0, dirty: false, draft_updated_at: NOW, created_at: NOW, updated_at: NOW,
+      })
+    );
+  }
   for (const [slug, seo] of Object.entries(defaultSeo))
     out.push(insert("seo_metadata", { id: sid(`seo:page:${slug}`), entity_type: "page", entity_key: slug, title: seo.title, description: seo.description, updated_at: NOW }));
 

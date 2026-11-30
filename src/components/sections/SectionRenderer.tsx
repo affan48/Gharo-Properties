@@ -5,6 +5,7 @@ import HeroSection from "@/components/home/HeroSection";
 import ConnectivitySection from "@/components/connectivity/ConnectivitySection";
 import { FeaturedSection, FinalCTASection, LandExplorerSection, PerspectiveSection, PhilosophySection, ServicesSection, WhyGharoSection } from "@/components/home/HomeSections";
 import { ApproachSequence } from "@/components/about/AboutSections";
+import PolicyDocument, { type PolicyContext } from "./PolicyDocument";
 import { CtaBlock, ImageTextBlock, PageHeroBlock, RegionBlock, RichTextBlock, StatementBlock } from "./Blocks";
 
 export interface RenderData {
@@ -16,6 +17,8 @@ export interface RenderData {
   slots?: Partial<Record<SectionType, ReactNode>>;
   heroChildren?: ReactNode;
   isHome?: boolean;
+  /** contact block + related legal links for policy sections */
+  policy?: PolicyContext;
 }
 
 /** Renders schema-validated sections in their published order. Unknown/broken types are skipped, never fatal. */
@@ -61,6 +64,8 @@ export default function SectionRenderer({ sections, data }: { sections: Section[
             return <ApproachSequence key={s.id} content={c} />;
           case "region":
             return <RegionBlock key={s.id} content={c} />;
+          case "policy":
+            return <PolicyDocument key={s.id} content={c} ctx={data.policy} />;
           case "listing":
           case "mapEmbed":
           case "contactForm":

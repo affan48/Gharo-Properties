@@ -27,6 +27,18 @@ mysql -u cpaneluser_app -p cpaneluser_gharo < database/gharo-properties.sql
 
 Import into an **empty** database. If the tables already exist, the import stops at the first `CREATE TABLE` without changing anything. The content `INSERT`s are idempotent (`ON DUPLICATE KEY UPDATE id = id`), so they never overwrite rows edited in the admin; to (re)load content into an existing database use `npm run db:seed`.
 
+## Upgrading an existing installation
+
+`database/upgrades/<migration>.sql` contains each schema change released after the initial one, its migration-history record and the idempotent default content (for example the four policy pages). For a database installed from an earlier `gharo-properties.sql`:
+
+1. Back up the database (phpMyAdmin → Export).
+2. Check the migration isn't applied yet: `SELECT migration_name FROM _prisma_migrations;`
+3. Import the upgrade file(s) in date order.
+
+Terminal alternative: `npm run db:deploy && npm run db:seed`.
+
+Current upgrades: `20261130191132_policy_pages.sql` — adds `pages.kind`, `footer_label`, `show_in_footer`, `footer_position` and the policy pages. Verified on a copy of the previous release's database: policy pages added, admin edits and enquiries preserved, no schema drift.
+
 ## Regenerating
 
 This file is generated — don't edit it by hand:

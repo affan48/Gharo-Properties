@@ -3,6 +3,7 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { safeDt } from "@/lib/curve-safe";
 import CanvasShell from "@/components/three/CanvasShell";
 import { loadRegion, RegionTerrain, type RegionData, type TerrainUniforms } from "@/components/three/region";
 import { Roads, Route, Zones } from "@/components/connectivity/ConnectivityCanvas";
@@ -38,7 +39,7 @@ function Rig({ region, progress }: { region: RegionData; progress: React.RefObje
     const dist = THREE.MathUtils.lerp(70, 34, p);
     const h = THREE.MathUtils.lerp(55, 22, p);
     const goal = new THREE.Vector3(center.x + Math.sin(ang) * dist, h, center.z + Math.cos(ang) * dist);
-    cur.current.lerp(goal, 1 - Math.exp(-dt * 2));
+    cur.current.lerp(goal, 1 - Math.exp(-safeDt(dt) * 2));
     camera.position.copy(cur.current);
     camera.lookAt(center);
   });

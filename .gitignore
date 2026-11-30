@@ -10,3 +10,4 @@ public/maplibre
 .devdb/
 storage/
 src/generated/
+deploy/

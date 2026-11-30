@@ -85,7 +85,7 @@ if (email && password) {
   await p.waitForSelector("text=Live figures from the database", { timeout: 20000 });
   check("admin login works", true);
   await p.screenshot({ path: `${OUT}/admin-dashboard.png`, fullPage: true });
-  for (const path of ["/admin/pages", "/admin/sections", "/admin/properties", "/admin/properties/new", "/admin/rentals", "/admin/rentals/new", "/admin/land", "/admin/map", "/admin/map/chapters", "/admin/map/layers", "/admin/media", "/admin/enquiries", "/admin/settings", "/admin/users", "/admin/activity", "/admin/seo", "/admin/navigation", "/admin/header-footer", "/admin/animation", "/admin/services", "/admin/account"]) {
+  for (const path of ["/admin/pages", "/admin/sections", "/admin/properties", "/admin/properties/new", "/admin/rentals", "/admin/rentals/new", "/admin/land", "/admin/map", "/admin/map/chapters", "/admin/map/layers", "/admin/media", "/admin/enquiries", "/admin/settings", "/admin/users", "/admin/activity", "/admin/seo", "/admin/navigation", "/admin/header-footer", "/admin/animation", "/admin/services", "/admin/account", "/admin/policies"]) {
     await p.goto(BASE + path, { waitUntil: "load" });
     await p.waitForTimeout(400);
     const ok = (await p.locator("h1").count()) > 0 && !(await p.locator("text=Application error").count());
@@ -93,7 +93,7 @@ if (email && password) {
     await p.screenshot({ path: `${OUT}${path.replace(/\//g, "_")}.png`, fullPage: true });
   }
   // detail pages from real rows
-  for (const list of ["/admin/pages", "/admin/properties", "/admin/land", "/admin/enquiries"]) {
+  for (const list of ["/admin/pages", "/admin/properties", "/admin/land", "/admin/enquiries", "/admin/policies"]) {
     await p.goto(BASE + list, { waitUntil: "load" });
     const href = await p.locator(`main a[href^="${list}/"]`).first().getAttribute("href").catch(() => null);
     if (!href) continue;

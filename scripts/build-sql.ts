@@ -78,3 +78,39 @@ const file = "database/gharo-properties.sql";
 writeFileSync(file, out.join("\n"), "utf8");
 const bytes = Buffer.byteLength(out.join("\n"));
 console.log(`✓ ${file}: ${migrations.length} migration(s), ${seed.length} content statements, ${(bytes / 1024).toFixed(0)} KB`);
+
+// ---- upgrade files for EXISTING installations (one per migration after the initial one) ----
+// Each contains that migration's DDL, its migration-history record and the idempotent content inserts
+// (which add new default rows such as the policy pages but never overwrite rows edited in the admin).
+mkdirSync("database/upgrades", { recursive: true });
+for (const m of migrations.slice(1)) {
+  const sql = readFileSync(path.join(dir, m, "migration.sql"), "utf8").trim();
+  const checksum = createHash("sha256").update(readFileSync(path.join(dir, m, "migration.sql"))).digest("hex");
+  const up = [
+    "-- =====================================================================",
+    `-- Gharo Properties — upgrade: ${m}`,
+    "-- For an EXISTING database that was installed from an earlier gharo-properties.sql.",
+    "-- 1. BACK UP the database first (phpMyAdmin → Export).",
+    `-- 2. Check it has not been applied already: SELECT migration_name FROM _prisma_migrations WHERE migration_name = '${m}';`,
+    "--    If that returns a row, do NOT import this file.",
+    "-- 3. phpMyAdmin → select the database → Import → this file.",
+    "-- Equivalent terminal method: npm run db:deploy && npm run db:seed",
+    "-- No DROP statements; existing content is preserved.",
+    "-- =====================================================================",
+    "",
+    "SET NAMES utf8mb4;",
+    "SET time_zone = '+00:00';",
+    "",
+    sql,
+    "",
+    `INSERT INTO \`_prisma_migrations\` (\`id\`, \`checksum\`, \`finished_at\`, \`migration_name\`, \`logs\`, \`rolled_back_at\`, \`started_at\`, \`applied_steps_count\`) VALUES ('${sid("migration:" + m)}', '${checksum}', CURRENT_TIMESTAMP(3), '${m}', NULL, NULL, CURRENT_TIMESTAMP(3), 1) ON DUPLICATE KEY UPDATE \`id\` = \`id\`;`,
+    "",
+    "-- new default content (idempotent: existing rows are left untouched)",
+    "SET FOREIGN_KEY_CHECKS = 0;",
+    ...seed,
+    "SET FOREIGN_KEY_CHECKS = 1;",
+    "",
+  ];
+  writeFileSync(`database/upgrades/${m}.sql`, up.join("\n"), "utf8");
+  console.log(`✓ database/upgrades/${m}.sql`);
+}

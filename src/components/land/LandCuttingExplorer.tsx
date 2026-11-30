@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type * as ML from "maplibre-gl";
-import { getMaplibre } from "@/lib/maplibre";
+import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { ATTRIBUTION, ARCH_LAYERS, SATELLITE, baseStyle } from "@/components/map/mapStyle";
 import type { Availability, BoundaryProvenance, LandParcel, LandProject } from "@/data/types";
 import { categoryLabel, formatPrice } from "@/lib/format";
@@ -103,7 +103,7 @@ export default function LandCuttingExplorer({
     if (!el.current) return;
     let m: ML.Map;
     try {
-      m = new maplibregl.Map({
+      m = withTileFallback(new maplibregl.Map({
         container: el.current,
         style: baseStyle(),
         center: [center[0], center[1] + 0.02],
@@ -115,7 +115,7 @@ export default function LandCuttingExplorer({
         scrollZoom: false,
         cooperativeGestures: false,
         dragRotate: true,
-      });
+      }));
     } catch {
       return;
     }

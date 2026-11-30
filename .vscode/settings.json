@@ -1,0 +1,8 @@
+{
+  // Tailwind CSS v4 at-rules (@theme, @utility, …) are valid; teach VS Code's CSS validator about them
+  // instead of disabling unknown-at-rule checks globally.
+  "css.customData": [".vscode/tailwind.css-data.json"],
+  "files.associations": { "*.css": "tailwindcss" },
+  "tailwindCSS.experimental.configFile": "src/app/globals.css",
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

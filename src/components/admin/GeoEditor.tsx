@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as ML from "maplibre-gl";
-import { getMaplibre } from "@/lib/maplibre";
+import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { baseStyle, ARCH_LAYERS } from "@/components/map/mapStyle";
 import { closeRing, parseCoordinateText, parseGeoJSON, parseKML, validateRing, type Ring } from "@/lib/geometry";
 
@@ -65,7 +65,7 @@ export default function GeoEditor({ value, onChange, center = [67.581, 24.7409],
     if (!el.current) return;
     let m: ML.Map;
     try {
-      m = new maplibregl.Map({ container: el.current, style: baseStyle(), center: ring ? ring[0] : center, zoom: ring ? 15 : 13, attributionControl: { compact: true } });
+      m = withTileFallback(new maplibregl.Map({ container: el.current, style: baseStyle(), center: ring ? ring[0] : center, zoom: ring ? 15 : 13, attributionControl: { compact: true } }));
     } catch {
       return;
     }

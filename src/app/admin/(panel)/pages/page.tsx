@@ -8,10 +8,10 @@ export const metadata = { title: "Website Pages" };
 
 export default async function PagesAdmin() {
   const { db } = await requirePage("pages");
-  const pages = await db.page.findMany({ where: { deletedAt: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { sections: { select: { id: true, dirty: true } } } });
+  const pages = await db.page.findMany({ where: { deletedAt: null, kind: "standard" }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { sections: { select: { id: true, dirty: true } } } });
   return (
     <>
-      <PageHeader title="Website Pages" description="The seven core pages plus any additional content pages. Each page’s sections are edited, previewed and published independently." />
+      <PageHeader title="Website Pages" description="The seven core pages plus any additional content pages. Each page’s sections are edited, previewed and published independently. Legal pages are managed in Policies & Legal Pages." />
       <Table head={["Page", "URL", "Status", "Sections", "Unpublished", ""]}>
         {pages.map((p) => {
           const secs = p.sections;

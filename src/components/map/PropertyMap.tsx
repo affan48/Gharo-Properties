@@ -1,5 +1,5 @@
 "use client";
-import { getMaplibre } from "@/lib/maplibre";
+import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { useEffect, useRef, useState } from "react";
 import { corridor } from "@/data/geo";
 import { ARCH_LAYERS, ATTRIBUTION, baseStyle, roadsGeoJSON } from "./mapStyle";
@@ -31,7 +31,7 @@ export default function PropertyMap({
     if (!ref.current) return;
     let m: ML.Map;
     try {
-      m = new maplibregl.Map({
+      m = withTileFallback(new maplibregl.Map({
         container: ref.current,
         style: baseStyle(),
         center: [lng, lat],
@@ -39,7 +39,7 @@ export default function PropertyMap({
         pitch: 30,
         attributionControl: false,
         cooperativeGestures: true,
-      });
+      }));
     } catch {
       return;
     }

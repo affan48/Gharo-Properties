@@ -12,6 +12,7 @@ import { getLandProjectForProperty, getLocations, getProperties, getProperty, ge
 import type { PropertyFull } from "@/lib/content/mappers";
 import { availabilityLabel, categoryLabel, formatAcres, formatPrice } from "@/lib/format";
 import { formatCoord, haversineKm } from "@/lib/geo";
+import { seoSchema } from "@/lib/content/schema";
 import { pageMetadata, SITE_URL } from "@/lib/seo";
 import { AREA_UNIT_LABEL } from "@/lib/units";
 import type { LandProject } from "@/data/types";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     description: `${categoryLabel[p.category]} · ${formatAcres(p.areaAcres)} · ${p.locality}. ${p.summary}`,
     path: `/properties/${p.slug}`,
     image: p.images[0],
-    seo,
+    // demonstration (unverified) listings are kept out of search indexes
+    seo: p.isDemo ? seoSchema.parse({ ...(seo ?? {}), noindex: true }) : seo,
     brand: s.brand.name,
   });
 }

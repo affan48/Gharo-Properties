@@ -41,6 +41,18 @@ Permissions are checked on the server for every page, action, upload and downloa
 
 Changing a page's URL automatically creates a permanent redirect from the old address.
 
+## Policies & Legal Pages
+
+**Content → Policies & Legal Pages** manages the Privacy Policy, Terms & Conditions, Property & Investment Disclaimer, Cookie Policy and any other legal page you create.
+
+- **Footer legal links:** reorder with ↑ ↓ and *Save footer order*; switch each link on/off with *In footer*; change the label in the policy's settings.
+- **Edit a policy:** open it, edit with the rich text editor (paragraph, H2, H3, bold, italic, bulleted/numbered lists, links), set the *Effective* and *Last updated* dates, then **Save draft**. Drafts are invisible to visitors; use **Preview** to check them.
+- **Publish latest changes** makes the policy (and its footer link) live immediately; **Unpublish** hides both. Every publish is stored in **Revision history** — *Restore* puts an earlier version back into the draft for review.
+- **Draft notice:** the supplied policies are drafts written from what the website actually does. They show a "Draft pending review" notice and contain [square-bracket] placeholders (business name, registration, hosting provider, retention period, governing courts). Have the owner and a qualified lawyer approve the text, fill in the placeholders, then switch the notice off and publish.
+- **New policy:** enter a title (the URL slug fills in automatically) → *Create draft*. It stays hidden until published.
+- **SEO:** each policy has its own SEO title, description, canonical URL and *no-index* switch; published, indexable policies are added to the sitemap automatically.
+- Pasted or typed HTML is cleaned on the server: only safe formatting is kept (no scripts, styles, frames or unsafe links).
+
 ## Listings
 
 - **Properties:** title, category, location, area (any unit — converted to acres), price or *price on request*, availability (available / under offer / sold), documentation status, gallery, video, map boundary and SEO. Status *published* makes it live on the Properties page, its detail page, featured sections and maps.

@@ -11,6 +11,7 @@ import { rng } from "./noise";
 import { useDeviceTier } from "@/lib/hooks";
 import { gsap } from "@/lib/gsap";
 import { intro } from "@/lib/assets";
+import { clamp01, finite, pointAt, safeCatmullRom, safeDt, tangentAt, wrap01 } from "@/lib/curve-safe";
 
 /* ---------------------------------------------------------------------------------------------
  * Realistic hero landscape of the actual Gharo surroundings.
@@ -212,11 +213,15 @@ function useN5(height: (x: number, z: number) => number) {
       .filter((l) => l.length > 1);
     // longest continuous carriageway as the animated route
     const main = inside.sort((a, b) => b.length - a.length)[0] ?? [];
-    const pts = main.map(([lng, lat]) => {
-      const [x, z] = P.project(lng, lat);
-      return new THREE.Vector3(x, height(x, z) + 0.035, z);
-    });
-    return { inside, curve: pts.length > 1 ? new THREE.CatmullRomCurve3(pts, false, "centripetal", 0.2) : null };
+    const pts = main
+      .filter((c) => Array.isArray(c) && finite(c[0]) && finite(c[1]))
+      .map(([lng, lat]) => {
+        const [x, z] = P.project(lng, lat);
+        const y = height(x, z);
+        return new THREE.Vector3(x, (finite(y) ? y : 0) + 0.035, z);
+      });
+    // null when road data is missing/malformed or degenerate: the road + traffic are then simply not drawn
+    return { inside, curve: safeCatmullRom(pts, false, "centripetal", 0.2) };
   }, [height]);
 }
 
@@ -230,8 +235,8 @@ function Road({ height }: { height: (x: number, z: number) => number }) {
     const len = curve.getLength();
     for (let i = 0; i <= N; i++) {
       const t = i / N;
-      const p = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t);
+      const p = pointAt(curve, t);
+      const tan = tangentAt(curve, t);
       const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(W);
       for (const s of [-1, 1]) {
         const q = p.clone().addScaledVector(side, s);
@@ -298,23 +303,28 @@ function Traffic({ curve }: { curve: THREE.CatmullRomCurve3 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const cars = useMemo(() => {
     const r = rng(11);
-    return Array.from({ length: COUNT }, () => ({ t: r(), dir: r() > 0.5 ? 1 : -1, speed: 0.004 + r() * 0.003, truck: r() > 0.7 }));
+    return Array.from({ length: COUNT }, () => ({ t: wrap01(r()), dir: r() > 0.5 ? 1 : -1, speed: 0.004 + r() * 0.003, truck: r() > 0.7 }));
   }, []);
   const m = useMemo(() => new THREE.Matrix4(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  useFrame((_, dt) => {
+  const tmp = useMemo(() => ({ p: new THREE.Vector3(), tan: new THREE.Vector3(), side: new THREE.Vector3(), fwd: new THREE.Vector3(), z: new THREE.Vector3(0, 0, 1), car: new THREE.Vector3(0.022, 0.016, 0.05), truck: new THREE.Vector3(0.035, 0.016, 0.12) }), []);
+  useFrame((_, rawDt) => {
     const mesh = ref.current;
     if (!mesh) return;
+    // Root cause of the old crash: after a tab is hidden for minutes, the first dt spans the whole gap; `(t - big + 1) % 1`
+    // went negative (JS % keeps the sign) and getPointAt(t < 0) read an undefined control point.
+    const dt = safeDt(rawDt);
     cars.forEach((c, i) => {
-      c.t = (c.t + c.dir * c.speed * dt + 1) % 1;
-      const p = curve.getPointAt(c.t);
-      const tan = curve.getTangentAt(c.t);
-      const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(c.dir > 0 ? 0.05 : -0.05);
-      p.add(side);
+      const step = finite(c.speed) && (c.dir === 1 || c.dir === -1) ? c.dir * c.speed * dt : 0;
+      c.t = wrap01(c.t + step);
+      const p = pointAt(curve, c.t, tmp.p);
+      const tan = tangentAt(curve, c.t, tmp.tan);
+      tmp.side.set(-tan.z, 0, tan.x).normalize().multiplyScalar(c.dir > 0 ? 0.05 : -0.05);
+      p.add(tmp.side);
       p.y += 0.02;
-      q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan.clone().multiplyScalar(c.dir));
-      m.compose(p, q, new THREE.Vector3(c.truck ? 0.035 : 0.022, 0.016, c.truck ? 0.12 : 0.05));
+      q.setFromUnitVectors(tmp.z, tmp.fwd.copy(tan).multiplyScalar(c.dir));
+      m.compose(p, q, c.truck ? tmp.truck : tmp.car);
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, color.set(c.dir > 0 ? "#fff1d8" : "#ff8a64"));
     });
@@ -498,7 +508,7 @@ function Turbines({ count, height }: { count: number; height: (x: number, z: num
     });
   }, [count, height]);
   useFrame((s, dt) => {
-    rotors.current.forEach((g, i) => g && (g.rotation.z -= dt * items[i].speed));
+    rotors.current.forEach((g, i) => g && (g.rotation.z -= safeDt(dt) * items[i].speed));
     if (lights.current) lights.current.opacity = Math.sin(s.clock.elapsedTime * 2.1) > 0.7 ? 1 : 0.15;
   });
   useEffect(() => () => Object.values(assets).forEach((a) => a.dispose()), [assets]);
@@ -579,8 +589,8 @@ const PATH = [
   { pos: new THREE.Vector3(GX + 36, 3.2, GZ + 4), look: new THREE.Vector3(GX + 70, 0.6, GZ - 8) },
 ];
 const INTRO = { pos: new THREE.Vector3(GX - 60, 60, GZ + 110), look: new THREE.Vector3(GX + 10, 0, GZ - 20) };
-const posCurve = new THREE.CatmullRomCurve3(PATH.map((p) => p.pos), false, "centripetal");
-const lookCurve = new THREE.CatmullRomCurve3(PATH.map((p) => p.look), false, "centripetal");
+const posCurve = safeCatmullRom(PATH.map((p) => p.pos))!;
+const lookCurve = safeCatmullRom(PATH.map((p) => p.look))!;
 
 function CameraRig({ progress, reduced }: { progress: React.RefObject<number>; reduced: boolean }) {
   const { camera, pointer } = useThree();
@@ -594,11 +604,10 @@ function CameraRig({ progress, reduced }: { progress: React.RefObject<number>; r
     return intro.onDone(() => gsap.to(o, { current: 0, duration: 3.6, ease: "power2.inOut" }));
   }, [reduced]);
   useFrame((_, dt) => {
-    const raw = progress.current;
-    const p = THREE.MathUtils.clamp(typeof raw === "number" && Number.isFinite(raw) ? raw : 0, 0, 1); // NaN-safe: getPointAt(NaN) throws
+    const p = clamp01(progress.current); // NaN-safe: getPointAt(NaN) throws
     const e = p * p * (3 - 2 * p);
-    posCurve.getPointAt(e, goalP);
-    lookCurve.getPointAt(e, goalL);
+    pointAt(posCurve, e, goalP);
+    pointAt(lookCurve, e, goalL);
     const it = introT.current;
     if (it > 0) {
       goalP.lerp(INTRO.pos, it);
@@ -608,7 +617,7 @@ function CameraRig({ progress, reduced }: { progress: React.RefObject<number>; r
       goalP.x += pointer.x * 1.2;
       goalP.y += pointer.y * 0.5;
     }
-    const k = 1 - Math.exp(-dt * 3);
+    const k = 1 - Math.exp(-safeDt(dt) * 3);
     cur.current.pos.lerp(goalP, k);
     cur.current.look.lerp(goalL, k);
     camera.position.copy(cur.current.pos);

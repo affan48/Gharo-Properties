@@ -19,8 +19,8 @@ function StillImage({ c, priority = true }: { c: SectionContent; priority?: bool
   const mobile = c.mobileImage || desktop;
   return (
     <div className="absolute inset-0">
-      <Image src={mobile} alt={c.imageAlt} fill preload={priority} loading="eager" sizes="100vw" className="object-cover md:hidden" />
-      <Image src={desktop} alt={c.imageAlt} fill preload={priority} loading="eager" sizes="100vw" className="hidden object-cover md:block" />
+      <Image src={mobile} alt={c.imageAlt} fill preload={priority} loading="eager" sizes="(max-width: 767px) 100vw, 1px" className="object-cover md:hidden" />
+      <Image src={desktop} alt={c.imageAlt} fill preload={priority} loading="eager" sizes="(min-width: 768px) 100vw, 1px" className="hidden object-cover md:block" />
     </div>
   );
 }

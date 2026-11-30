@@ -131,6 +131,7 @@ export const SECTION_TYPES = [
   "contactForm",
   "mapEmbed",
   "serviceChapters",
+  "policy",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -155,6 +156,7 @@ export const SECTION_TYPE_LABEL: Record<SectionType, string> = {
   contactForm: "Contact form",
   mapEmbed: "Interactive map",
   serviceChapters: "Service chapters",
+  policy: "Policy / legal document",
 };
 
 const itemSchema = z.object({
@@ -198,6 +200,11 @@ export const sectionContentSchema = obj({
   items: z.array(itemSchema).max(20).catch([]),
   showCounters: b(true),
   limit: n(4, 1, 12),
+  /** policy pages: sanitised rich-text HTML (sanitised again on render) */
+  body: s("", 200_000),
+  effectiveDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).catch(""),
+  lastUpdated: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/).catch(""),
+  draftNotice: b(false),
 });
 export type SectionContent = z.output<typeof sectionContentSchema>;
 export const parseSectionContent = (raw: unknown): SectionContent => sectionContentSchema.parse(raw ?? {});

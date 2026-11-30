@@ -1,5 +1,5 @@
 "use client";
-import { getMaplibre } from "@/lib/maplibre";
+import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { Property } from "@/data/types";
@@ -22,7 +22,7 @@ export default function ListingsMap({ items }: { items: Property[] }) {
     if (!ref.current) return;
     let m: ML.Map;
     try {
-      m = new maplibregl.Map({ container: ref.current, style: baseStyle(), center: HOME_VIEW.center, zoom: 9, attributionControl: false });
+      m = withTileFallback(new maplibregl.Map({ container: ref.current, style: baseStyle(), center: HOME_VIEW.center, zoom: 9, attributionControl: false }));
     } catch {
       return;
     }

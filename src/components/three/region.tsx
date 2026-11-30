@@ -2,6 +2,7 @@
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { safeDt } from "@/lib/curve-safe";
 import { frame } from "@/data/geo";
 import { makeProjector } from "@/lib/geo";
 
@@ -251,7 +252,7 @@ export function RegionTerrain({
   }, [geo, mat]);
 
   useFrame((_, dt) => {
-    mat.uniforms.uTime.value += dt;
+    mat.uniforms.uTime.value += safeDt(dt);
   });
 
   return <mesh geometry={geo} material={mat} onPointerDown={onPointerDown} />;

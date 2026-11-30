@@ -1,5 +1,5 @@
 "use client";
-import { getMaplibre } from "@/lib/maplibre";
+import { getMaplibre, withTileFallback } from "@/lib/maplibre";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -56,7 +56,7 @@ export default function InteractiveMap({ properties }: { properties: Property[] 
     if (!container.current) return;
     let m: ML.Map;
     try {
-      m = new maplibregl.Map({
+      m = withTileFallback(new maplibregl.Map({
         container: container.current,
         style: baseStyle(),
         center: HOME_VIEW.center,
@@ -71,7 +71,7 @@ export default function InteractiveMap({ properties }: { properties: Property[] 
         attributionControl: false,
         // touch: two-finger pan so the map never traps page scrolling
         cooperativeGestures: typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches,
-      });
+      }));
     } catch {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- WebGL failure is only known at runtime
       setError("Interactive map requires WebGL, which is unavailable on this device.");

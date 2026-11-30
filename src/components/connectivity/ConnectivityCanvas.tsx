@@ -3,6 +3,7 @@ import { CameraControls, Html, Line } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { clamp01, pointAt, safeCatmullRom, safeDt, wrap01 } from "@/lib/curve-safe";
 import type { Line2 } from "three-stdlib";
 import CanvasShell from "@/components/three/CanvasShell";
 import { loadRegion, RegionTerrain, type RegionData, type TerrainUniforms } from "@/components/three/region";
@@ -63,21 +64,21 @@ function Roads({ region, layers }: { region: RegionData; layers: ClientGeoLayers
 function Route({ region, routeRef }: { region: RegionData; routeRef: React.RefObject<number> }) {
   const line = useRef<Line2>(null);
   const pts = useMemo(() => corridor.path.map(([lng, lat]) => region.toWorld(lng, lat, 0.06)), [region]);
-  const curve = useMemo(() => new THREE.CatmullRomCurve3(pts, false, "centripetal", 0.1), [pts]);
+  const curve = useMemo(() => safeCatmullRom(pts, false, "centripetal", 0.1), [pts]);
   const pulses = useRef<THREE.Mesh[]>([]);
   const segs = pts.length - 1;
   useFrame((state) => {
-    const rr = routeRef.current;
-    const r = THREE.MathUtils.clamp(typeof rr === "number" && Number.isFinite(rr) ? rr : 0, 0, 1); // NaN-safe: getPointAt(NaN) throws
+    const r = clamp01(routeRef.current); // NaN-safe: getPointAt(NaN) throws
     const geo = line.current?.geometry as (THREE.InstancedBufferGeometry & { instanceCount: number }) | undefined;
     if (geo) geo.instanceCount = Math.max(0, Math.round(segs * r));
     if (line.current) line.current.visible = r > 0.001;
     const t = state.clock.elapsedTime;
     pulses.current.forEach((m, i) => {
       if (!m) return;
-      const u = ((t * 0.04 + i / pulses.current.length) % 1) * r;
-      m.visible = r > 0.02;
-      m.position.copy(curve.getPointAt(Math.min(0.999, u)));
+      const u = wrap01(t * 0.04 + i / pulses.current.length) * r;
+      m.visible = r > 0.02 && !!curve;
+      if (!curve) return;
+      pointAt(curve, Math.min(0.999, u), m.position);
       m.scale.setScalar(THREE.MathUtils.clamp(m.position.distanceTo(state.camera.position) * 0.004, 0.03, 0.5));
     });
   });
@@ -188,7 +189,7 @@ function Markers({
     });
 
     // Label collision pass (throttled): higher priority wins, overlapping labels hide.
-    acc.current += dt;
+    acc.current += safeDt(dt);
     if (acc.current < 0.12) return;
     acc.current = 0;
     const order = items
@@ -362,8 +363,7 @@ function Director({
   }, [selected, interactive, region, locations]);
 
   useFrame((_, dt) => {
-    const pr = progress.current;
-    const s = THREE.MathUtils.clamp(typeof pr === "number" && Number.isFinite(pr) ? pr : 0, 0, 1) * (keys.length - 1);
+    const s = clamp01(progress.current) * (keys.length - 1);
     const { i, t } = blend(s, keys.length);
     const stage = Math.round(s);
     if (stage !== last.current) {
@@ -381,7 +381,7 @@ function Director({
     if (interactive) return;
     goal.pos.lerpVectors(cams[i].pos, cams[i + 1].pos, t);
     goal.target.lerpVectors(cams[i].target, cams[i + 1].target, t);
-    const k = 1 - Math.exp(-dt * 3.2);
+    const k = 1 - Math.exp(-safeDt(dt) * 3.2);
     cur.current.pos.lerp(goal.pos, k);
     cur.current.target.lerp(goal.target, k);
     camera.position.copy(cur.current.pos);

@@ -5,11 +5,12 @@ import Footer from "@/components/layout/Footer";
 import Preloader from "@/components/layout/Preloader";
 import Cursor from "@/components/layout/Cursor";
 import { SiteDataProvider } from "@/components/layout/SiteData";
-import { getChapters, getLocations, getNavigation, getSettings } from "@/lib/content";
+import { getChapters, getLocations, getNavigation, getServices, getSettings } from "@/lib/content";
+import { getLegalLinks } from "@/lib/content/pages";
 import { organizationJsonLd } from "@/lib/seo";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [settings, nav, locations, chapters, draft] = await Promise.all([getSettings(), getNavigation(), getLocations(), getChapters(), draftMode()]);
+  const [settings, nav, locations, chapters, draft, services, legal] = await Promise.all([getSettings(), getNavigation(), getLocations(), getChapters(), draftMode(), getServices(), getLegalLinks()]);
   return (
     <SiteDataProvider value={{ settings, nav, locations, chapters }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd(settings)) }} />
@@ -32,7 +33,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         {settings.animation.preloader && <Preloader style={settings.animation.preloaderStyle} />}
         <Header />
         <main id="main">{children}</main>
-        <Footer settings={settings} nav={nav} />
+        <Footer settings={settings} nav={nav} services={services.map((s) => ({ slug: s.slug, title: s.title }))} legal={legal} />
         {settings.animation.cursor && <Cursor />}
       </SmoothScroll>
     </SiteDataProvider>

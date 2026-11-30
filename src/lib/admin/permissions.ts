@@ -46,6 +46,7 @@ export const NAV: { href: string; label: string; perm: Permission; group: string
   { href: "/admin/services", label: "Services", perm: "services", group: "Content" },
   { href: "/admin/navigation", label: "Navigation", perm: "navigation", group: "Content" },
   { href: "/admin/header-footer", label: "Header & Footer", perm: "header_footer", group: "Content" },
+  { href: "/admin/policies", label: "Policies & Legal Pages", perm: "pages", group: "Content" },
   { href: "/admin/seo", label: "SEO Manager", perm: "seo", group: "Content" },
   { href: "/admin/properties", label: "Properties", perm: "properties", group: "Listings" },
   { href: "/admin/rentals", label: "Rental Listings", perm: "rentals", group: "Listings" },

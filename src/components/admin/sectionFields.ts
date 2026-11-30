@@ -77,6 +77,15 @@ export function sectionFields(type: SectionType): FieldSpec[] {
       return [...headline, area("subheadline", "Supporting text", 2), ...cta(true), ...presentation];
     case "pageHero":
       return [...headline, area("description", "Intro text", 3), text("supporting", "Small caption (e.g. coordinates)"), media("image", "Wide image below the headline (optional)"), text("imageAlt", "Image alt text"), media("backgroundImage", "Full-height background (switches to parallax hero)"), media("mobileImage", "Mobile background (optional)"), ...presentation];
+    case "policy":
+      return [
+        text("title", "Page title (shown as the heading)"),
+        area("subheadline", "Short introduction", 2),
+        { name: "effectiveDate", label: "Effective date", type: "date" },
+        { name: "lastUpdated", label: "Last updated", type: "date" },
+        { name: "draftNotice", label: "Show “draft pending legal review” notice", type: "toggle", hint: "Switch off once the business owner and legal adviser have approved this text." },
+        { name: "body", label: "Policy content", type: "richtext", hint: "Headings (H2/H3), paragraphs, bold, italic, lists and links. Unsafe HTML is removed when saved." },
+      ];
     case "richText":
       return [...headline, area("subheadline", "Lead paragraph", 3), area("description", "Body", 8, "Separate paragraphs with a blank line."), ...cta(), ...presentation];
     case "imageText":

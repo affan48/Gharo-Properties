@@ -2,7 +2,7 @@
 
 MySQL 8.0+ / MariaDB 10.6+, **InnoDB**, **utf8mb4 / utf8mb4_unicode_ci**. Defined in [`prisma/schema.prisma`](prisma/schema.prisma); the SQL is in [`prisma/migrations/`](prisma/migrations/) and, combined with all content, in [`database/gharo-properties.sql`](database/gharo-properties.sql).
 
-**37 tables** (the 36 required tables plus `login_attempts`) and Prisma's own `_prisma_migrations`, with 28 foreign keys.
+**37 tables** (the 36 required tables plus `login_attempts`; legal pages reuse `pages`/`page_sections`) and Prisma's own `_prisma_migrations`, with 28 foreign keys.
 
 ## Conventions
 
@@ -32,7 +32,7 @@ MySQL 8.0+ / MariaDB 10.6+, **InnoDB**, **utf8mb4 / utf8mb4_unicode_ci**. Define
 
 | Table | Purpose | Key columns / relations |
 | --- | --- | --- |
-| `pages` | Core and custom pages | `slug` (unique; `''` = home), `title`, `is_system`, `status`, `position` |
+| `pages` | Core pages, custom pages and **policy/legal pages** | `slug` (unique; `''` = home), `title`, `is_system`, `status`, `position`, `kind` (`standard` / `policy`), `footer_label`, `show_in_footer`, `footer_position` (legal-link order); index (`kind`, `footer_position`) |
 | `page_sections` | Sections of a page — **published and draft state in one row** | `page_id` → `pages` (cascade), unique (`page_id`, `key`), `type`; published: `content` JSON, `visible`, `position`, `published_at`; draft (staff-only): `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at` |
 | `section_revisions` | Snapshot on every publish (restorable) | `section_id` → `page_sections` (cascade), `content`, `visible`, `position`, `note`, `created_by` → `users` (set null) |
 | `site_settings` | Global settings document (`id = 'global'`) | `value` JSON (brand, contact, social, appearance, header, footer text, map) |
@@ -79,6 +79,10 @@ MySQL 8.0+ / MariaDB 10.6+, **InnoDB**, **utf8mb4 / utf8mb4_unicode_ci**. Define
 | `enquiries` | Website enquiries (always stored, with or without SMTP) | `name`, `email`, `phone`, `type`, `property_ref`, `message`, `status`, `is_read`, `assigned_to` → `users` (set null), `notification_status` (`pending` / `sent` / `failed` / `not_configured`), `notification_error`, `source_path`, `ip_hash` |
 | `enquiry_notes` | Internal notes | `enquiry_id` → `enquiries` (cascade), `author_id` → `users` (set null), `body` |
 | `enquiry_assignments` | Assignment history | `enquiry_id` → `enquiries` (cascade), `user_id`, `assigned_by` → `users` (set null) |
+
+## Policy pages
+
+A legal page is a `pages` row with `kind = 'policy'` and one `page_sections` row of type `policy` whose `content` JSON holds `title`, `subheadline`, `effectiveDate`, `lastUpdated`, `draftNotice` and `body` (allow-listed HTML, sanitised on save and on render). Drafts, publishing and revisions use the standard section columns; SEO uses `seo_metadata` (`entity_type = 'page'`). Added by migration `20261130191132_policy_pages` (columns only — non-destructive).
 
 ## Draft / publish model
 

@@ -21,6 +21,8 @@ const prisma = new PrismaClient({
     user: decodeURIComponent(u.username),
     password: decodeURIComponent(u.password),
     database: decodeURIComponent(u.pathname.slice(1)),
+    // all timestamps are stored in UTC, whatever the MySQL server time zone is
+    initSql: "SET time_zone = '+00:00'",
     connectionLimit: 2,
   }),
 });

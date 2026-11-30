@@ -20,6 +20,8 @@ function adapterFromUrl(raw: string) {
     user: decodeURIComponent(u.username),
     password: decodeURIComponent(u.password),
     database: decodeURIComponent(u.pathname.replace(/^\//, "")),
+    // all timestamps are stored in UTC, whatever the MySQL server time zone is
+    initSql: "SET time_zone = '+00:00'",
     connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 5),
     acquireTimeout: 15_000,
     connectTimeout: 10_000,

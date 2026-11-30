@@ -6,6 +6,7 @@ import { ok, run, type ActionResult } from "@/lib/admin/result";
 import { parseSectionContent, parseSettings, SECTION_TYPES, seoSchema, settingsSchema } from "@/lib/content/schema";
 import { SYSTEM_PAGES } from "@/lib/content/defaults";
 import { dropMediaRefs, syncMediaRefs } from "@/lib/media/refs";
+import { sanitizeRichText } from "@/lib/sanitize";
 import type { Prisma } from "@/generated/prisma/client";
 
 const slug = z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.").max(80);
@@ -78,7 +79,9 @@ export async function deletePage(id: string): Promise<ActionResult> {
 export async function saveSectionDraft(sectionId: string, content: unknown): Promise<ActionResult> {
   return run(async () => {
     const { staff, db } = await requireAction("sections");
-    const clean = json(parseSectionContent(content)); // schema-validated; malformed fields fall back to safe defaults
+    const parsed = parseSectionContent(content); // schema-validated; malformed fields fall back to safe defaults
+    if (parsed.body) parsed.body = sanitizeRichText(parsed.body); // rich text: allow-listed HTML only
+    const clean = json(parsed);
     await db.pageSection.update({ where: { id: sectionId }, data: { draftContent: clean, dirty: true, draftUpdatedAt: new Date() } });
     await audit(db, staff, "section.save_draft", "section", sectionId);
     return ok("Draft saved — not yet visible on the website.");

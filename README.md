@@ -18,7 +18,8 @@ No external database service, auth provider or object storage is required.
 
 | Document | For |
 | --- | --- |
-| [MYSQL-SETUP.md](MYSQL-SETUP.md) | Creating the database and deploying on cPanel |
+| [CPANEL-DEPLOYMENT.md](CPANEL-DEPLOYMENT.md) | Deployment package, cPanel setup, verification checklist, backups |
+| [MYSQL-SETUP.md](MYSQL-SETUP.md) | Creating the database (cPanel or local) |
 | [LOCAL-DEVELOPMENT.md](LOCAL-DEVELOPMENT.md) | Running the site and the tests on your own machine |
 | [ADMIN-GUIDE.md](ADMIN-GUIDE.md) | Using the admin panel (roles, publishing, media, enquiries, users) |
 | [DATABASE-SCHEMA.md](DATABASE-SCHEMA.md) | Every table and relationship |
@@ -52,18 +53,25 @@ There is **no default administrator** and no default password. Without `DATABASE
 | `npm run typecheck` / `lint` | TypeScript and ESLint |
 | `npm run db:test` | Prisma CRUD / constraint / cascade test against the real database |
 | `npm run test:integration` | End-to-end tests (auth, publishing, uploads, permissions, enquiries) against a production build |
+| `node scripts/final-checks.mjs <url>` | Hero time-jump resilience, header stability, policy pages + Policy Manager |
+| `node scripts/package-deploy.mjs` | Builds the clean cPanel ZIP in `deploy/` (with a secret scan) |
 
 ## Quality checks
 
 ```bash
 npm run typecheck && npm run lint && npm run build
 npm run db:test
+npx tsx scripts/curve-test.ts                       # HeroTerrain traffic crash regression test
+npx tsx --conditions=react-server scripts/sanitize-test.ts   # rich-text sanitiser
+node scripts/authz-audit.mjs                        # every action/API route has a server-side permission check
 npm run test:integration                            # starts its own server on :3300
 npx next start -p 3200 &                            # then, one at a time:
 node scripts/admin-test.mjs  http://localhost:3200  # admin security + every module renders
 node scripts/smoke.mjs       http://localhost:3200  # every route, desktop + mobile
 node scripts/responsive.mjs  http://localhost:3200  # 320–1024 px layouts
 node scripts/flows.mjs       http://localhost:3200  # menu, filters, maps, connectivity, land explorer, enquiry form
+node scripts/final-checks.mjs http://localhost:3200 # hero/header/policies
+node scripts/perf.mjs        http://localhost:3200  # measured timings, transfer sizes, live canvases
 ```
 
 The browser tests use `playwright-core` with a locally installed Chrome (set `CHROME_PATH` if Chrome is elsewhere). Signed-in tests read `TEST_ADMIN_EMAIL` / `TEST_ADMIN_PASSWORD` from the environment.

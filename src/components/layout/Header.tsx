@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ScrollTrigger } from "@/lib/gsap";
 import { AnimatePresence, motion } from "motion/react";
 import { useSiteData } from "./SiteData";
 import Logo from "./Logo";
@@ -28,19 +29,74 @@ export default function Header() {
     setOpen(false);
   }
 
+  // Stable show/hide: decisions use the distance travelled in one direction (hysteresis), evaluated at most
+  // once per animation frame, and ignore scroll jumps caused by layout (mobile address-bar resizes,
+  // ScrollTrigger pin refreshes). State only changes when the outcome actually changes.
+  const openRef = useRef(open);
   useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  useEffect(() => {
+    const HIDE_AFTER = 72; // px of continuous downward travel before hiding
+    const SHOW_AFTER = 28; // px of continuous upward travel before showing
+    const TOP_ZONE = 140; // always visible near the top
+    const SOLID_ON = 48; // background on/off thresholds (hysteresis)
+    const SOLID_OFF = 16;
     let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > 40);
-      setHidden(y > 200 && y > last + 2);
-      if (y < last - 2) setHidden(false);
+    let travel = 0; // signed distance since the last direction change
+    let isHidden = false;
+    let isSolid = false;
+    let suppressUntil = 0;
+    const evaluate = () => {
+      frame = 0;
+      const y = Math.max(0, window.scrollY);
+      const dy = y - last;
       last = y;
+      if (isSolid ? y < SOLID_OFF : y > SOLID_ON) {
+        isSolid = !isSolid;
+        setScrolled(isSolid);
+      }
+      if (performance.now() < suppressUntil || openRef.current) return;
+      if (dy === 0) return;
+      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
+      let next = isHidden;
+      if (y < TOP_ZONE) next = false;
+      else if (travel > HIDE_AFTER) next = true;
+      else if (travel < -SHOW_AFTER) next = false;
+      if (next !== isHidden) {
+        isHidden = next;
+        setHidden(next);
+      }
     };
-    onScroll();
+    let frame = requestAnimationFrame(evaluate); // initial state, asynchronously
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(evaluate);
+    };
+    const suppress = () => {
+      suppressUntil = performance.now() + 350;
+      last = window.scrollY;
+      travel = 0;
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", suppress, { passive: true });
+    window.visualViewport?.addEventListener("resize", suppress, { passive: true });
+    ScrollTrigger.addEventListener("refreshInit", suppress);
+    ScrollTrigger.addEventListener("refresh", suppress);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", suppress);
+      window.visualViewport?.removeEventListener("resize", suppress);
+      ScrollTrigger.removeEventListener("refreshInit", suppress);
+      ScrollTrigger.removeEventListener("refresh", suppress);
+    };
   }, []);
+  // a route change always reveals the header
+  const [lastHidePath, setLastHidePath] = useState(pathname);
+  if (lastHidePath !== pathname) {
+    setLastHidePath(pathname);
+    setHidden(false);
+  }
 
   useEffect(() => {
     if (open) lenis?.stop();
@@ -54,10 +110,17 @@ export default function Header() {
   return (
     <>
       <header
-        className={`pad-x fixed inset-x-0 top-0 z-[120] flex h-[var(--nav-h)] items-center justify-between transition-[transform,background-color] duration-700 ease-[var(--ease-cine)] ${
+        data-site-header
+        data-hidden={hidden && !open ? "true" : "false"}
+        className={`pad-x fixed inset-x-0 top-0 z-[120] flex h-[calc(var(--nav-h)+env(safe-area-inset-top))] items-center justify-between pt-[env(safe-area-inset-top)] transition-transform duration-500 ease-[var(--ease-cine)] will-change-transform [contain:layout_style] ${
           hidden && !open ? "-translate-y-full" : "translate-y-0"
-        } ${scrolled && !open ? "bg-ink/70 backdrop-blur-md" : "bg-transparent"}`}
+        }`}
       >
+        {/* Background layer is always mounted and only fades, so the blur never "pops" in or out. */}
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 -z-0 bg-ink/70 backdrop-blur-md transition-opacity duration-500 ease-[var(--ease-cine)] ${scrolled && !open ? "opacity-100" : "opacity-0"}`}
+        />
         <Link href="/" aria-label="Gharo Properties — Home" className="relative z-10" data-cursor="link">
           <Logo name={settings.brand.name} logoUrl={settings.brand.logoUrl} mobileLogoUrl={settings.brand.mobileLogoUrl} />
         </Link>

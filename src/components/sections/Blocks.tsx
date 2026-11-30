@@ -29,8 +29,8 @@ export function PageHeroBlock({ content: c, n, children }: { content: SectionCon
       <section ref={ref} className="relative flex min-h-[88svh] items-end overflow-hidden pb-[12vh] md:min-h-[100svh]" style={c.backgroundColor ? { background: c.backgroundColor } : undefined}>
         <div className="absolute inset-0 overflow-hidden" aria-hidden>
           <div data-depth="0.6" className="absolute inset-[-10%]">
-            <Image src={c.mobileImage || c.backgroundImage} alt="" fill preload loading="eager" sizes="100vw" className="object-cover md:hidden" style={{ opacity: 1 - c.overlayOpacity * 0.7 }} />
-            <Image src={c.desktopImage || c.backgroundImage} alt="" fill preload loading="eager" sizes="100vw" className="hidden object-cover md:block" style={{ opacity: 1 - c.overlayOpacity * 0.7 }} />
+            <Image src={c.mobileImage || c.backgroundImage} alt="" fill preload loading="eager" sizes="(max-width: 767px) 100vw, 1px" className="object-cover md:hidden" style={{ opacity: 1 - c.overlayOpacity * 0.7 }} />
+            <Image src={c.desktopImage || c.backgroundImage} alt="" fill preload loading="eager" sizes="(min-width: 768px) 100vw, 1px" className="hidden object-cover md:block" style={{ opacity: 1 - c.overlayOpacity * 0.7 }} />
           </div>
           <svg data-depth="0.25" viewBox="0 0 1600 600" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[45%] w-full">
             <path d="M0,480 C260,410 420,440 640,400 C860,360 1080,430 1280,395 C1420,372 1520,388 1600,380 L1600,600 L0,600Z" fill="#071321" stroke="#B9A17C" strokeOpacity="0.35" vectorEffect="non-scaling-stroke" />

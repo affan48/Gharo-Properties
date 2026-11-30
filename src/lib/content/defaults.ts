@@ -1,4 +1,5 @@
 import type { Chapter, NavItem, SectionType, SeoMeta } from "./schema";
+import { DEFAULT_POLICIES, policyContent } from "./policies";
 import { parseSectionContent, parseSettings, chapterSchema, seoSchema } from "./schema";
 import type { LandParcel, LandProject } from "@/data/types";
 import { properties } from "@/data/properties";
@@ -250,6 +251,9 @@ const pages: Record<string, Seed[]> = {
 };
 
 export function defaultSections(page: string) {
+  const policy = DEFAULT_POLICIES.find((p) => p.slug === page);
+  if (!pages[page] && policy)
+    return [{ id: `default-${page}-policy`, page, key: "policy", type: "policy" as const, position: 0, visible: true, content: parseSectionContent(policyContent(policy)) }];
   return (pages[page] ?? []).map((s, i) => ({
     id: `default-${page || "home"}-${s.key}`,
     page,
@@ -273,7 +277,10 @@ export const defaultSeo: Record<string, SeoMeta> = Object.fromEntries(
       ["services", "Services", "Land sales and transactions, marketing, documentation and transfer assistance, industrial and commercial land solutions, and development planning."],
       ["contact", "Contact", "Enquire about land, rentals, site visits or a consultation with Gharo Properties."],
     ] as const
-  ).map(([slug, title, description]) => [slug, seoSchema.parse({ title, description })])
+  )
+    .map(([slug, title, description]) => [slug as string, title as string, description as string])
+    .concat(DEFAULT_POLICIES.map((p) => [p.slug, p.title, p.description]))
+    .map(([slug, title, description]) => [slug, seoSchema.parse({ title, description })])
 );
 
 /* --------------------------- Connectivity chapters --------------------------- */
