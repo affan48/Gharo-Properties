@@ -1,0 +1,979 @@
+-- =====================================================================
+-- Gharo Properties — MySQL / MariaDB database (structure + content)
+-- Generated 2026-11-28T14:55:57.248Z by scripts/build-sql.ts — do not edit by hand.
+--
+-- Import into an EMPTY database you created in cPanel (MySQL Databases),
+-- using phpMyAdmin → select the database → Import. Requires MySQL 8.0+ or MariaDB 10.6+.
+-- Contains no CREATE/DROP DATABASE, no USE, no user accounts and no passwords.
+-- After importing, create the first administrator with:  npm run admin:create
+-- =====================================================================
+
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+
+-- ---------------------------------------------------------------------
+-- Structure
+-- ---------------------------------------------------------------------
+
+-- migration 20261128142944_init
+-- CreateTable
+CREATE TABLE `users` (
+    `id` CHAR(36) NOT NULL,
+    `email` VARCHAR(191) NOT NULL,
+    `full_name` VARCHAR(120) NOT NULL DEFAULT '',
+    `password_hash` VARCHAR(255) NOT NULL,
+    `active` BOOLEAN NOT NULL DEFAULT true,
+    `failed_logins` INTEGER NOT NULL DEFAULT 0,
+    `locked_until` DATETIME(3) NULL,
+    `last_login_at` DATETIME(3) NULL,
+    `password_changed_at` DATETIME(3) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `users_email_key`(`email`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `roles` (
+    `id` VARCHAR(40) NOT NULL,
+    `label` VARCHAR(80) NOT NULL,
+    `description` VARCHAR(400) NOT NULL DEFAULT '',
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `permissions` (
+    `id` VARCHAR(40) NOT NULL,
+    `label` VARCHAR(120) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `user_roles` (
+    `user_id` CHAR(36) NOT NULL,
+    `role_id` VARCHAR(40) NOT NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `user_roles_role_id_idx`(`role_id`),
+    PRIMARY KEY (`user_id`, `role_id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `role_permissions` (
+    `role_id` VARCHAR(40) NOT NULL,
+    `permission_id` VARCHAR(40) NOT NULL,
+
+    INDEX `role_permissions_permission_id_idx`(`permission_id`),
+    PRIMARY KEY (`role_id`, `permission_id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `sessions` (
+    `id` CHAR(36) NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `user_id` CHAR(36) NOT NULL,
+    `csrf_secret` CHAR(64) NOT NULL,
+    `ip_hash` VARCHAR(64) NOT NULL DEFAULT '',
+    `user_agent` VARCHAR(255) NOT NULL DEFAULT '',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `last_seen_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `expires_at` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `sessions_token_hash_key`(`token_hash`),
+    INDEX `sessions_user_id_idx`(`user_id`),
+    INDEX `sessions_expires_at_idx`(`expires_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `password_reset_tokens` (
+    `id` CHAR(36) NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `user_id` CHAR(36) NOT NULL,
+    `created_by` CHAR(36) NULL,
+    `expires_at` DATETIME(3) NOT NULL,
+    `used_at` DATETIME(3) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `password_reset_tokens_token_hash_key`(`token_hash`),
+    INDEX `password_reset_tokens_user_id_idx`(`user_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `login_attempts` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `key` VARCHAR(191) NOT NULL,
+    `success` BOOLEAN NOT NULL DEFAULT false,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `login_attempts_key_created_at_idx`(`key`, `created_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `audit_logs` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT,
+    `actor_id` CHAR(36) NULL,
+    `actor_email` VARCHAR(191) NOT NULL DEFAULT '',
+    `action` VARCHAR(80) NOT NULL,
+    `entity_type` VARCHAR(60) NOT NULL,
+    `entity_id` VARCHAR(191) NOT NULL DEFAULT '',
+    `details` JSON NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `audit_logs_created_at_idx`(`created_at`),
+    INDEX `audit_logs_entity_type_idx`(`entity_type`),
+    INDEX `audit_logs_actor_id_idx`(`actor_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `pages` (
+    `id` CHAR(36) NOT NULL,
+    `slug` VARCHAR(191) NOT NULL,
+    `title` VARCHAR(160) NOT NULL,
+    `is_system` BOOLEAN NOT NULL DEFAULT false,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `pages_slug_key`(`slug`),
+    INDEX `pages_status_idx`(`status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `page_sections` (
+    `id` CHAR(36) NOT NULL,
+    `page_id` CHAR(36) NOT NULL,
+    `key` VARCHAR(80) NOT NULL,
+    `type` VARCHAR(40) NOT NULL,
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `content` JSON NOT NULL,
+    `published_at` DATETIME(3) NULL,
+    `draft_content` JSON NOT NULL,
+    `draft_visible` BOOLEAN NOT NULL DEFAULT true,
+    `draft_position` INTEGER NOT NULL DEFAULT 0,
+    `dirty` BOOLEAN NOT NULL DEFAULT false,
+    `draft_updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `page_sections_page_id_position_idx`(`page_id`, `position`),
+    UNIQUE INDEX `page_sections_page_id_key_key`(`page_id`, `key`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `section_revisions` (
+    `id` CHAR(36) NOT NULL,
+    `section_id` CHAR(36) NOT NULL,
+    `content` JSON NOT NULL,
+    `visible` BOOLEAN NOT NULL,
+    `position` INTEGER NOT NULL,
+    `note` VARCHAR(200) NOT NULL DEFAULT '',
+    `created_by` CHAR(36) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `section_revisions_section_id_created_at_idx`(`section_id`, `created_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `site_settings` (
+    `id` VARCHAR(40) NOT NULL DEFAULT 'global',
+    `value` JSON NOT NULL,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` CHAR(36) NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `animation_settings` (
+    `id` VARCHAR(40) NOT NULL DEFAULT 'global',
+    `value` JSON NOT NULL,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` CHAR(36) NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `navigation_items` (
+    `id` CHAR(36) NOT NULL,
+    `menu` VARCHAR(40) NOT NULL DEFAULT 'header',
+    `label` VARCHAR(80) NOT NULL,
+    `href` VARCHAR(500) NOT NULL,
+    `image` VARCHAR(1000) NOT NULL DEFAULT '',
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `navigation_items_menu_position_idx`(`menu`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `footer_columns` (
+    `id` CHAR(36) NOT NULL,
+    `title` VARCHAR(80) NOT NULL,
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `footer_links` (
+    `id` CHAR(36) NOT NULL,
+    `column_id` CHAR(36) NOT NULL,
+    `label` VARCHAR(80) NOT NULL,
+    `href` VARCHAR(500) NOT NULL,
+    `position` INTEGER NOT NULL DEFAULT 0,
+
+    INDEX `footer_links_column_id_position_idx`(`column_id`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `services` (
+    `id` CHAR(36) NOT NULL,
+    `slug` VARCHAR(191) NOT NULL,
+    `number` VARCHAR(8) NOT NULL DEFAULT '',
+    `title` VARCHAR(160) NOT NULL,
+    `short` VARCHAR(400) NOT NULL DEFAULT '',
+    `description` TEXT NOT NULL DEFAULT '',
+    `points` JSON NOT NULL,
+    `image` VARCHAR(1000) NOT NULL DEFAULT '',
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'published',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `services_slug_key`(`slug`),
+    INDEX `services_status_position_idx`(`status`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `seo_metadata` (
+    `id` CHAR(36) NOT NULL,
+    `entity_type` VARCHAR(20) NOT NULL,
+    `entity_key` VARCHAR(191) NOT NULL,
+    `title` VARCHAR(160) NOT NULL DEFAULT '',
+    `description` VARCHAR(400) NOT NULL DEFAULT '',
+    `canonical` VARCHAR(500) NOT NULL DEFAULT '',
+    `og_title` VARCHAR(160) NOT NULL DEFAULT '',
+    `og_description` VARCHAR(400) NOT NULL DEFAULT '',
+    `og_image` VARCHAR(1000) NOT NULL DEFAULT '',
+    `noindex` BOOLEAN NOT NULL DEFAULT false,
+    `updated_at` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `seo_metadata_entity_type_entity_key_key`(`entity_type`, `entity_key`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `redirects` (
+    `id` CHAR(36) NOT NULL,
+    `from_path` VARCHAR(191) NOT NULL,
+    `to_path` VARCHAR(500) NOT NULL,
+    `status_code` INTEGER NOT NULL DEFAULT 308,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `redirects_from_path_key`(`from_path`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `property_categories` (
+    `id` VARCHAR(40) NOT NULL,
+    `label` VARCHAR(80) NOT NULL,
+    `position` INTEGER NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `properties` (
+    `id` CHAR(36) NOT NULL,
+    `slug` VARCHAR(191) NOT NULL,
+    `property_code` VARCHAR(40) NULL,
+    `title` VARCHAR(200) NOT NULL,
+    `category_id` VARCHAR(40) NOT NULL,
+    `location_id` VARCHAR(80) NULL,
+    `locality` VARCHAR(200) NOT NULL DEFAULT '',
+    `lat` DECIMAL(10, 7) NOT NULL,
+    `lng` DECIMAL(10, 7) NOT NULL,
+    `area_value` DECIMAL(14, 4) NOT NULL,
+    `area_unit` VARCHAR(16) NOT NULL DEFAULT 'acres',
+    `area_acres` DECIMAL(14, 4) NOT NULL,
+    `price_type` VARCHAR(16) NOT NULL DEFAULT 'on-request',
+    `price_pkr` DECIMAL(16, 2) NULL,
+    `availability` VARCHAR(16) NOT NULL DEFAULT 'available',
+    `documentation_status` VARCHAR(32) NOT NULL DEFAULT 'not-provided',
+    `documentation_note` TEXT NOT NULL DEFAULT '',
+    `summary` VARCHAR(800) NOT NULL DEFAULT '',
+    `description` TEXT NOT NULL DEFAULT '',
+    `highlights` JSON NOT NULL,
+    `amenities` JSON NOT NULL,
+    `road_access` VARCHAR(300) NOT NULL DEFAULT '',
+    `featured_image` VARCHAR(1000) NOT NULL DEFAULT '',
+    `video_url` VARCHAR(1000) NOT NULL DEFAULT '',
+    `boundary` JSON NULL,
+    `boundary_provenance` VARCHAR(32) NOT NULL DEFAULT 'illustrative',
+    `nearby_location_ids` JSON NOT NULL,
+    `featured` BOOLEAN NOT NULL DEFAULT false,
+    `is_demo` BOOLEAN NOT NULL DEFAULT false,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
+    `listed_on` DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `properties_slug_key`(`slug`),
+    UNIQUE INDEX `properties_property_code_key`(`property_code`),
+    INDEX `properties_status_featured_idx`(`status`, `featured`),
+    INDEX `properties_category_id_idx`(`category_id`),
+    INDEX `properties_location_id_idx`(`location_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `property_images` (
+    `id` CHAR(36) NOT NULL,
+    `property_id` CHAR(36) NOT NULL,
+    `url` VARCHAR(1000) NOT NULL,
+    `alt` VARCHAR(300) NOT NULL DEFAULT '',
+    `position` INTEGER NOT NULL DEFAULT 0,
+
+    INDEX `property_images_property_id_position_idx`(`property_id`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `property_documents` (
+    `id` CHAR(36) NOT NULL,
+    `property_id` CHAR(36) NULL,
+    `land_project_id` CHAR(36) NULL,
+    `kind` VARCHAR(32) NOT NULL DEFAULT 'survey',
+    `name` VARCHAR(200) NOT NULL,
+    `storage_path` VARCHAR(500) NOT NULL,
+    `mime` VARCHAR(100) NOT NULL,
+    `size_bytes` INTEGER NOT NULL DEFAULT 0,
+    `uploaded_by` CHAR(36) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `property_documents_property_id_idx`(`property_id`),
+    INDEX `property_documents_land_project_id_idx`(`land_project_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `rentals` (
+    `id` CHAR(36) NOT NULL,
+    `slug` VARCHAR(191) NOT NULL,
+    `title` VARCHAR(200) NOT NULL,
+    `category` VARCHAR(32) NOT NULL,
+    `location_id` VARCHAR(80) NULL,
+    `locality` VARCHAR(200) NOT NULL DEFAULT '',
+    `lat` DECIMAL(10, 7) NULL,
+    `lng` DECIMAL(10, 7) NULL,
+    `area_label` VARCHAR(80) NOT NULL DEFAULT '',
+    `area_sqft` DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    `rent_type` VARCHAR(16) NOT NULL DEFAULT 'amount',
+    `rent_pkr` DECIMAL(16, 2) NULL,
+    `rent_term` VARCHAR(16) NOT NULL DEFAULT 'monthly',
+    `lease_terms` TEXT NOT NULL DEFAULT '',
+    `deposit` VARCHAR(300) NOT NULL DEFAULT '',
+    `available_from` DATE NULL,
+    `image` VARCHAR(1000) NOT NULL DEFAULT '',
+    `description` TEXT NOT NULL DEFAULT '',
+    `facilities` JSON NOT NULL,
+    `property_status` VARCHAR(16) NOT NULL DEFAULT 'available',
+    `is_demo` BOOLEAN NOT NULL DEFAULT false,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `rentals_slug_key`(`slug`),
+    INDEX `rentals_status_idx`(`status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `rental_images` (
+    `id` CHAR(36) NOT NULL,
+    `rental_id` CHAR(36) NOT NULL,
+    `url` VARCHAR(1000) NOT NULL,
+    `alt` VARCHAR(300) NOT NULL DEFAULT '',
+    `position` INTEGER NOT NULL DEFAULT 0,
+
+    INDEX `rental_images_rental_id_position_idx`(`rental_id`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `map_locations` (
+    `id` VARCHAR(80) NOT NULL,
+    `name` VARCHAR(160) NOT NULL,
+    `short` VARCHAR(60) NOT NULL DEFAULT '',
+    `kind` VARCHAR(20) NOT NULL,
+    `lat` DECIMAL(10, 7) NOT NULL,
+    `lng` DECIMAL(10, 7) NOT NULL,
+    `summary` TEXT NOT NULL DEFAULT '',
+    `facts` JSON NOT NULL,
+    `infrastructure` JSON NOT NULL,
+    `infra_status` VARCHAR(24) NOT NULL DEFAULT 'existing',
+    `precision` VARCHAR(16) NOT NULL DEFAULT 'exact',
+    `area_value` DECIMAL(14, 4) NULL,
+    `area_unit` VARCHAR(16) NULL,
+    `area_scope` VARCHAR(20) NULL,
+    `area_source_name` VARCHAR(200) NULL,
+    `area_source_url` VARCHAR(500) NULL,
+    `road_distance_km` DECIMAL(8, 2) NULL,
+    `road_distance_note` VARCHAR(300) NOT NULL DEFAULT '',
+    `source_name` VARCHAR(200) NOT NULL DEFAULT '',
+    `source_url` VARCHAR(500) NOT NULL DEFAULT '',
+    `sources` JSON NOT NULL,
+    `verified_on` DATE NULL,
+    `image_url` VARCHAR(1000) NOT NULL DEFAULT '',
+    `boundary` JSON NULL,
+    `marker_color` VARCHAR(16) NOT NULL DEFAULT '',
+    `marker_size` VARCHAR(4) NOT NULL DEFAULT 'md',
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `priority` INTEGER NOT NULL DEFAULT 5,
+    `featured` BOOLEAN NOT NULL DEFAULT false,
+    `is_primary` BOOLEAN NOT NULL DEFAULT false,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'published',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `map_locations_status_visible_priority_idx`(`status`, `visible`, `priority`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `map_routes` (
+    `id` VARCHAR(80) NOT NULL,
+    `ref` VARCHAR(20) NOT NULL DEFAULT '',
+    `name` VARCHAR(160) NOT NULL,
+    `infra_status` VARCHAR(24) NOT NULL DEFAULT 'existing',
+    `source_url` VARCHAR(500) NOT NULL DEFAULT '',
+    `verified_on` DATE NULL,
+    `lines` JSON NOT NULL,
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'published',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `map_zones` (
+    `id` VARCHAR(80) NOT NULL,
+    `name` VARCHAR(160) NOT NULL,
+    `kind` VARCHAR(20) NOT NULL,
+    `infra_status` VARCHAR(24) NOT NULL DEFAULT 'existing',
+    `source_url` VARCHAR(500) NOT NULL DEFAULT '',
+    `rings` JSON NOT NULL,
+    `centroid` JSON NULL,
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'published',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `connectivity_chapters` (
+    `id` CHAR(36) NOT NULL,
+    `n` VARCHAR(4) NOT NULL DEFAULT '01',
+    `title` VARCHAR(120) NOT NULL,
+    `text` VARCHAR(600) NOT NULL DEFAULT '',
+    `facts` JSON NOT NULL,
+    `target_lng` DECIMAL(10, 6) NOT NULL,
+    `target_lat` DECIMAL(10, 6) NOT NULL,
+    `distance` DOUBLE NOT NULL DEFAULT 40,
+    `polar` DOUBLE NOT NULL DEFAULT 40,
+    `azimuth` DOUBLE NOT NULL DEFAULT 0,
+    `mobile_distance` DOUBLE NOT NULL DEFAULT 0,
+    `route` DOUBLE NOT NULL DEFAULT 0,
+    `labels` JSON NOT NULL,
+    `zones` JSON NOT NULL,
+    `focus_location_id` VARCHAR(80) NULL,
+    `duration` DOUBLE NOT NULL DEFAULT 1,
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `visible` BOOLEAN NOT NULL DEFAULT true,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'published',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `connectivity_chapters_status_position_idx`(`status`, `position`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `land_projects` (
+    `id` CHAR(36) NOT NULL,
+    `slug` VARCHAR(191) NOT NULL,
+    `name` VARCHAR(200) NOT NULL,
+    `property_id` CHAR(36) NULL,
+    `provenance` VARCHAR(32) NOT NULL DEFAULT 'illustrative',
+    `boundary` JSON NOT NULL,
+    `center_lng` DECIMAL(10, 7) NOT NULL,
+    `center_lat` DECIMAL(10, 7) NOT NULL,
+    `camera` JSON NOT NULL,
+    `images` JSON NOT NULL,
+    `is_demo` BOOLEAN NOT NULL DEFAULT false,
+    `status` ENUM('draft', 'published', 'archived') NOT NULL DEFAULT 'draft',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `land_projects_slug_key`(`slug`),
+    INDEX `land_projects_status_idx`(`status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `land_parcels` (
+    `id` CHAR(36) NOT NULL,
+    `project_id` CHAR(36) NOT NULL,
+    `plot_number` VARCHAR(20) NOT NULL,
+    `ring` JSON NOT NULL,
+    `area_sqm` DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    `dimensions` VARCHAR(80) NOT NULL DEFAULT '',
+    `category` VARCHAR(32) NOT NULL DEFAULT 'investment',
+    `price_type` VARCHAR(16) NOT NULL DEFAULT 'on-request',
+    `price_pkr` DECIMAL(16, 2) NULL,
+    `availability` VARCHAR(16) NOT NULL DEFAULT 'available',
+    `road_frontage` VARCHAR(120) NOT NULL DEFAULT '',
+    `documentation_status` VARCHAR(32) NOT NULL DEFAULT 'not-provided',
+    `position` INTEGER NOT NULL DEFAULT 0,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `land_parcels_project_id_position_idx`(`project_id`, `position`),
+    UNIQUE INDEX `land_parcels_project_id_plot_number_key`(`project_id`, `plot_number`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `media_assets` (
+    `id` CHAR(36) NOT NULL,
+    `storage_path` VARCHAR(191) NOT NULL,
+    `url` VARCHAR(500) NOT NULL,
+    `kind` VARCHAR(16) NOT NULL,
+    `folder` VARCHAR(32) NOT NULL DEFAULT 'images',
+    `mime` VARCHAR(100) NOT NULL,
+    `size_bytes` BIGINT NOT NULL DEFAULT 0,
+    `width` INTEGER NULL,
+    `height` INTEGER NULL,
+    `variants` JSON NOT NULL,
+    `title` VARCHAR(200) NOT NULL DEFAULT '',
+    `alt` VARCHAR(300) NOT NULL DEFAULT '',
+    `category` VARCHAR(40) NOT NULL DEFAULT 'general',
+    `version` INTEGER NOT NULL DEFAULT 1,
+    `created_by` CHAR(36) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `media_assets_storage_path_key`(`storage_path`),
+    INDEX `media_assets_category_idx`(`category`),
+    INDEX `media_assets_kind_idx`(`kind`),
+    INDEX `media_assets_created_at_idx`(`created_at`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `media_references` (
+    `id` CHAR(36) NOT NULL,
+    `media_id` CHAR(36) NOT NULL,
+    `entity_type` VARCHAR(40) NOT NULL,
+    `entity_id` VARCHAR(191) NOT NULL,
+    `field` VARCHAR(80) NOT NULL DEFAULT '',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `media_references_entity_type_entity_id_idx`(`entity_type`, `entity_id`),
+    UNIQUE INDEX `media_references_media_id_entity_type_entity_id_field_key`(`media_id`, `entity_type`, `entity_id`, `field`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `enquiries` (
+    `id` CHAR(36) NOT NULL,
+    `name` VARCHAR(120) NOT NULL,
+    `email` VARCHAR(200) NOT NULL,
+    `phone` VARCHAR(30) NOT NULL,
+    `type` VARCHAR(40) NOT NULL,
+    `property_ref` VARCHAR(200) NOT NULL DEFAULT '',
+    `message` TEXT NOT NULL,
+    `status` VARCHAR(32) NOT NULL DEFAULT 'new',
+    `is_read` BOOLEAN NOT NULL DEFAULT false,
+    `assigned_to` CHAR(36) NULL,
+    `notification_status` VARCHAR(20) NOT NULL DEFAULT 'pending',
+    `notification_error` VARCHAR(300) NOT NULL DEFAULT '',
+    `source_path` VARCHAR(300) NOT NULL DEFAULT '',
+    `ip_hash` VARCHAR(64) NOT NULL DEFAULT '',
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+
+    INDEX `enquiries_status_created_at_idx`(`status`, `created_at`),
+    INDEX `enquiries_type_idx`(`type`),
+    INDEX `enquiries_is_read_idx`(`is_read`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `enquiry_notes` (
+    `id` CHAR(36) NOT NULL,
+    `enquiry_id` CHAR(36) NOT NULL,
+    `author_id` CHAR(36) NULL,
+    `body` TEXT NOT NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `enquiry_notes_enquiry_id_idx`(`enquiry_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `enquiry_assignments` (
+    `id` CHAR(36) NOT NULL,
+    `enquiry_id` CHAR(36) NOT NULL,
+    `user_id` CHAR(36) NULL,
+    `assigned_by` CHAR(36) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `enquiry_assignments_enquiry_id_idx`(`enquiry_id`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- AddForeignKey
+ALTER TABLE `user_roles` ADD CONSTRAINT `user_roles_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `user_roles` ADD CONSTRAINT `user_roles_role_id_fkey` FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_role_id_fkey` FOREIGN KEY (`role_id`) REFERENCES `roles`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `role_permissions` ADD CONSTRAINT `role_permissions_permission_id_fkey` FOREIGN KEY (`permission_id`) REFERENCES `permissions`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `sessions` ADD CONSTRAINT `sessions_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `password_reset_tokens` ADD CONSTRAINT `password_reset_tokens_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `audit_logs` ADD CONSTRAINT `audit_logs_actor_id_fkey` FOREIGN KEY (`actor_id`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `page_sections` ADD CONSTRAINT `page_sections_page_id_fkey` FOREIGN KEY (`page_id`) REFERENCES `pages`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `section_revisions` ADD CONSTRAINT `section_revisions_section_id_fkey` FOREIGN KEY (`section_id`) REFERENCES `page_sections`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `section_revisions` ADD CONSTRAINT `section_revisions_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `footer_links` ADD CONSTRAINT `footer_links_column_id_fkey` FOREIGN KEY (`column_id`) REFERENCES `footer_columns`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `properties` ADD CONSTRAINT `properties_category_id_fkey` FOREIGN KEY (`category_id`) REFERENCES `property_categories`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `properties` ADD CONSTRAINT `properties_location_id_fkey` FOREIGN KEY (`location_id`) REFERENCES `map_locations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `property_images` ADD CONSTRAINT `property_images_property_id_fkey` FOREIGN KEY (`property_id`) REFERENCES `properties`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `property_documents` ADD CONSTRAINT `property_documents_property_id_fkey` FOREIGN KEY (`property_id`) REFERENCES `properties`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `property_documents` ADD CONSTRAINT `property_documents_land_project_id_fkey` FOREIGN KEY (`land_project_id`) REFERENCES `land_projects`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `rentals` ADD CONSTRAINT `rentals_location_id_fkey` FOREIGN KEY (`location_id`) REFERENCES `map_locations`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `rental_images` ADD CONSTRAINT `rental_images_rental_id_fkey` FOREIGN KEY (`rental_id`) REFERENCES `rentals`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `land_projects` ADD CONSTRAINT `land_projects_property_id_fkey` FOREIGN KEY (`property_id`) REFERENCES `properties`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `land_parcels` ADD CONSTRAINT `land_parcels_project_id_fkey` FOREIGN KEY (`project_id`) REFERENCES `land_projects`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `media_assets` ADD CONSTRAINT `media_assets_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `media_references` ADD CONSTRAINT `media_references_media_id_fkey` FOREIGN KEY (`media_id`) REFERENCES `media_assets`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiries` ADD CONSTRAINT `enquiries_assigned_to_fkey` FOREIGN KEY (`assigned_to`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiry_notes` ADD CONSTRAINT `enquiry_notes_enquiry_id_fkey` FOREIGN KEY (`enquiry_id`) REFERENCES `enquiries`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiry_notes` ADD CONSTRAINT `enquiry_notes_author_id_fkey` FOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiry_assignments` ADD CONSTRAINT `enquiry_assignments_enquiry_id_fkey` FOREIGN KEY (`enquiry_id`) REFERENCES `enquiries`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiry_assignments` ADD CONSTRAINT `enquiry_assignments_user_id_fkey` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `enquiry_assignments` ADD CONSTRAINT `enquiry_assignments_assigned_by_fkey` FOREIGN KEY (`assigned_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Prisma migration history (lets `prisma migrate deploy` apply only future migrations)
+CREATE TABLE IF NOT EXISTS `_prisma_migrations` (
+  `id` VARCHAR(36) NOT NULL,
+  `checksum` VARCHAR(64) NOT NULL,
+  `finished_at` DATETIME(3) NULL,
+  `migration_name` VARCHAR(255) NOT NULL,
+  `logs` TEXT NULL,
+  `rolled_back_at` DATETIME(3) NULL,
+  `started_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `applied_steps_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+INSERT INTO `_prisma_migrations` (`id`, `checksum`, `finished_at`, `migration_name`, `logs`, `rolled_back_at`, `started_at`, `applied_steps_count`) VALUES ('97a6b8af-3756-5321-be56-34b99696fc4d', '2dc33c3fd571b4144f307474a06b1d9c84c6dddabce74e43a86267e36f6a3940', CURRENT_TIMESTAMP(3), '20261128142944_init', NULL, NULL, CURRENT_TIMESTAMP(3), 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- ---------------------------------------------------------------------
+-- Default roles, permissions and website content
+-- ---------------------------------------------------------------------
+
+SET FOREIGN_KEY_CHECKS = 0;
+SET UNIQUE_CHECKS = 0;
+
+INSERT INTO `roles` (`id`, `label`, `description`) VALUES ('super_admin', 'Super Admin', 'Full access to all settings, content, users and permissions.') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `roles` (`id`, `label`, `description`) VALUES ('content_manager', 'Content Manager', 'Pages, sections, media, services, navigation, header & footer, SEO, map content, animation settings.') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `roles` (`id`, `label`, `description`) VALUES ('property_manager', 'Property Manager', 'Properties, rentals, land cutting, plot boundaries, prices, availability and map locations.') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `roles` (`id`, `label`, `description`) VALUES ('enquiry_manager', 'Enquiry Manager', 'Enquiries, site visit requests, assignments and internal notes.') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('dashboard', 'View dashboard') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('pages', 'Manage website pages') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('sections', 'Edit, preview and publish sections') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('properties', 'Manage properties') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('rentals', 'Manage rentals') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('land', 'Manage land projects and plots') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('map', 'Manage map locations, layers and chapters') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('animation', 'Manage animation settings') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('media', 'Manage media library') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('enquiries', 'Manage enquiries') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('services', 'Manage services') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('navigation', 'Manage navigation') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('header_footer', 'Manage header and footer') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('seo', 'Manage SEO and redirects') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('settings', 'Manage global settings') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('users', 'Manage users and roles') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `permissions` (`id`, `label`) VALUES ('activity', 'View activity logs') ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'dashboard') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'pages') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'sections') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'properties') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'rentals') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'land') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'map') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'animation') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'media') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'enquiries') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'services') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'navigation') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'header_footer') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'seo') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'settings') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'users') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('super_admin', 'activity') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'dashboard') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'pages') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'sections') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'media') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'services') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'navigation') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'header_footer') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'seo') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'map') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('content_manager', 'animation') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'dashboard') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'properties') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'rentals') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'land') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'map') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'media') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('property_manager', 'seo') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('enquiry_manager', 'dashboard') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `role_permissions` (`role_id`, `permission_id`) VALUES ('enquiry_manager', 'enquiries') ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
+INSERT INTO `site_settings` (`id`, `value`, `updated_at`) VALUES ('global', '{"brand":{"name":"Gharo Properties","tagline":"Beyond Land. Towards Opportunity.","description":"Research-driven land investment and real estate advisory across the Gharo, Dhabeji and Thatta corridors of southern Sindh.","logoUrl":"","logoAltUrl":"","mobileLogoUrl":"","faviconUrl":""},"contact":{"isPlaceholder":true,"phone":"+92 300 0000000","whatsapp":"923000000000","email":"info@example.com","address":"Office address to be confirmed — Gharo, District Thatta, Sindh","hours":"Mon – Sat · 10:00 – 18:00 PKT","officeLng":67.5853,"officeLat":24.7418},"social":[],"header":{"ctaLabel":"Enquire","ctaHref":"/contact","showCurrentPage":true},"footer":{"description":"Research-driven land investment and real estate advisory across the Gharo, Dhabeji and Thatta corridors of southern Sindh.","copyright":"© {year} Gharo Properties. All rights reserved."},"appearance":{"ink":"#071321","ink2":"#0B1B2D","surface":"#10243A","deep":"#19354C","bone":"#EAE8E1","mist":"#94A3B8","gold":"#B9A17C","headingFont":"manrope","bodyFont":"dm-sans","sectionSpacing":"default","buttonStyle":"pill","overlayStrength":1},"map":{"primaryLocationId":"gharo"}}', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `animation_settings` (`id`, `value`, `updated_at`) VALUES ('global', '{"cursor":true,"preloader":true,"preloaderStyle":"contour","intensity":1,"smoothScroll":true,"lerp":0.12,"wheelMultiplier":1.15,"touchMultiplier":1.2,"scrub":0.6,"desktopPinnedScale":0.85,"mobileSmoothScroll":false,"mobilePinnedScale":0.55,"mobileReduced3D":true,"reducedMotion":"respect"}', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('0c647684-7e43-586d-b569-9b69f1428544', 'header', 'Home', '/', '/images/aerial/gharo.webp', 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('0d7cf731-282e-5c13-8952-b46bc0b09599', 'header', 'About', '/about', '/images/aerial/thatta.webp', 1, 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('e3d14d8b-4d58-5ee2-9962-dfaef53d5878', 'header', 'Properties', '/properties', '/images/aerial/dhabeji.webp', 1, 2, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('d7935096-f8da-5dd0-9c2b-f9966cd12990', 'header', 'Map', '/map', '/images/aerial/region.webp', 1, 3, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('ad2a0a44-60af-5f09-af50-a6e50bad77ca', 'header', 'Rent', '/rent', '/images/aerial/port-qasim.webp', 1, 4, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('c93b39b1-0879-5003-a268-bf282741ed17', 'header', 'Services', '/services', '/images/aerial/fields.webp', 1, 5, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `navigation_items` (`id`, `menu`, `label`, `href`, `image`, `visible`, `position`, `created_at`, `updated_at`) VALUES ('38ed1953-de87-5071-8f5f-2796a521fab1', 'header', 'Contact', '/contact', '/images/aerial/coast.webp', 1, 6, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('1b314ada-d1ff-56a6-ae9c-4eed60ef2862', '', 'Home', 1, 'published', 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('40b07e98-f5df-54b4-a69c-4feff1f6f019', 'about', 'About', 1, 'published', 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('feac8367-ad44-56cf-8fd9-77b00d3196a2', 'properties', 'Properties', 1, 'published', 2, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('f9ceebce-dad4-5cd0-b9f6-7c378a287bd6', 'map', 'Map', 1, 'published', 3, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('71bcccd3-fed6-5049-ac37-abe84d9796ea', 'rent', 'Rent', 1, 'published', 4, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('0b3517ab-c072-5d9a-b999-64210b6676b6', 'services', 'Services', 1, 'published', 5, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `pages` (`id`, `slug`, `title`, `is_system`, `status`, `position`, `created_at`, `updated_at`) VALUES ('0b6e127f-d44d-586d-a7b7-508c754dddb1', 'contact', 'Contact', 1, 'published', 6, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('abf3cf3d-90c4-56cf-8c0d-7bd6be9be485', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'hero', 'hero', 0, 1, '{"eyebrow":"Gharo, Sindh","title":"","headline":"Beyond Land.\\nTowards\\nOpportunity.","mutedFrom":1,"subheadline":"Discover the potential of emerging investment corridors.","description":"","supporting":"","ctaLabel":"Explore Opportunities","ctaHref":"/properties","cta2Label":"","cta2Href":"","image":"","imageAlt":"Satellite view of Gharo, Gharo Creek and the N-5","image2":"","image2Alt":"","backgroundImage":"/images/aerial/gharo.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.45,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Gharo, Sindh","title":"","headline":"Beyond Land.\\nTowards\\nOpportunity.","mutedFrom":1,"subheadline":"Discover the potential of emerging investment corridors.","description":"","supporting":"","ctaLabel":"Explore Opportunities","ctaHref":"/properties","cta2Label":"","cta2Href":"","image":"","imageAlt":"Satellite view of Gharo, Gharo Creek and the N-5","image2":"","image2Alt":"","backgroundImage":"/images/aerial/gharo.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.45,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('186e81a9-edf2-5fde-b7f2-ec0910ff1924', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'intro', 'intro', 1, 1, '{"eyebrow":"A Different Perspective","title":"","headline":"Land Is Only\\nThe Beginning.","mutedFrom":1,"subheadline":"We connect people with strategically positioned land and informed investment opportunities.","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/corridor.webp","imageAlt":"Satellite view of the N-5 corridor near Gharo","image2":"/images/aerial/gharo.webp","image2Alt":"Satellite view of Gharo town and Gharo Creek","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"A Different Perspective","title":"","headline":"Land Is Only\\nThe Beginning.","mutedFrom":1,"subheadline":"We connect people with strategically positioned land and informed investment opportunities.","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/corridor.webp","imageAlt":"Satellite view of the N-5 corridor near Gharo","image2":"/images/aerial/gharo.webp","image2Alt":"Satellite view of Gharo town and Gharo Creek","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('4216b9a7-165e-5d96-9f67-0cfc26035a9b', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'connectivity', 'connectivity', 2, 1, '{"eyebrow":"The Corridor","title":"","headline":"Connected By Geography.\\nDefined By Opportunity.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Explore Gharo Properties","ctaHref":"/properties","cta2Label":"Explore The Corridor","cta2Href":"/map","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"The Corridor","title":"","headline":"Connected By Geography.\\nDefined By Opportunity.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Explore Gharo Properties","ctaHref":"/properties","cta2Label":"Explore The Corridor","cta2Href":"/map","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 2, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('92bfd647-8f4e-5df7-a84c-7e540cbd5505', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'why', 'why', 3, 1, '{"eyebrow":"Why Gharo","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"01","title":"Regional Connectivity","text":"Gharo sits on the N-5 National Highway between Karachi and Thatta — about 80.6 km of mapped highway end to end.","image":"/images/aerial/corridor.webp","highlight":["karachi","thatta"]},{"n":"02","title":"Industrial Development","text":"Established industrial zones at Bin Qasim lie to the west, and the 1,530-acre Dhabeji SEZ is under development nearby.","image":"/images/aerial/dhabeji.webp","highlight":["dhabeji","port-qasim","z:industrial"]},{"n":"03","title":"Port Accessibility","text":"Port Qasim''s highway turn-off is roughly 28.8 km west of Gharo along the N-5.","image":"/images/aerial/port-qasim.webp","highlight":["port-qasim","z:port"]},{"n":"04","title":"Emerging Infrastructure","text":"The surrounding districts host operational projects of the Gharo–Jhimpir wind energy corridor.","image":"/images/aerial/fields.webp","highlight":["jhimpir","z:wind"]},{"n":"05","title":"Long-Term Land Potential","text":"Land is a long-horizon decision. We assess access, documentation and context — never promised appreciation.","image":"/images/aerial/gharo.webp","highlight":["gharo"]}],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Why Gharo","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"01","title":"Regional Connectivity","text":"Gharo sits on the N-5 National Highway between Karachi and Thatta — about 80.6 km of mapped highway end to end.","image":"/images/aerial/corridor.webp","highlight":["karachi","thatta"]},{"n":"02","title":"Industrial Development","text":"Established industrial zones at Bin Qasim lie to the west, and the 1,530-acre Dhabeji SEZ is under development nearby.","image":"/images/aerial/dhabeji.webp","highlight":["dhabeji","port-qasim","z:industrial"]},{"n":"03","title":"Port Accessibility","text":"Port Qasim''s highway turn-off is roughly 28.8 km west of Gharo along the N-5.","image":"/images/aerial/port-qasim.webp","highlight":["port-qasim","z:port"]},{"n":"04","title":"Emerging Infrastructure","text":"The surrounding districts host operational projects of the Gharo–Jhimpir wind energy corridor.","image":"/images/aerial/fields.webp","highlight":["jhimpir","z:wind"]},{"n":"05","title":"Long-Term Land Potential","text":"Land is a long-horizon decision. We assess access, documentation and context — never promised appreciation.","image":"/images/aerial/gharo.webp","highlight":["gharo"]}],"showCounters":true,"limit":4}', 1, 3, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('a0f2cc2a-2cda-549d-8e47-961efc68c007', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'featured', 'featured', 4, 1, '{"eyebrow":"Featured Land","title":"","headline":"Selected\\nOpportunities.","mutedFrom":1,"subheadline":"","description":"Listings shown are clearly marked demonstrations until verified property data is supplied. Parcel outlines are illustrative, not surveyed.","supporting":"","ctaLabel":"View All Properties","ctaHref":"/properties","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Featured Land","title":"","headline":"Selected\\nOpportunities.","mutedFrom":1,"subheadline":"","description":"Listings shown are clearly marked demonstrations until verified property data is supplied. Parcel outlines are illustrative, not surveyed.","supporting":"","ctaLabel":"View All Properties","ctaHref":"/properties","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 4, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('a1942094-5c94-5266-aa53-992a7f7ffe44', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'land', 'landExplorer', 5, 1, '{"eyebrow":"Land Cutting Explorer","title":"","headline":"See The Land\\nDifferently.","mutedFrom":1,"subheadline":"","description":"Fly in from the regional satellite view, watch the land cutting reveal, then select any plot. Layouts marked illustrative are demonstrations, not available land.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Land Cutting Explorer","title":"","headline":"See The Land\\nDifferently.","mutedFrom":1,"subheadline":"","description":"Fly in from the regional satellite view, watch the land cutting reveal, then select any plot. Layouts marked illustrative are demonstrations, not available land.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 5, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('cda11f55-1afe-5731-8595-1a68f3aac237', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'services', 'services', 6, 1, '{"eyebrow":"Our Services","title":"","headline":"Expertise\\nBeyond Land.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"All Services","ctaHref":"/services","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Our Services","title":"","headline":"Expertise\\nBeyond Land.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"All Services","ctaHref":"/services","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 6, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('491bf600-151f-508e-a6d5-151fccaf48c6', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'philosophy', 'philosophy', 7, 1, '{"eyebrow":"Investment Philosophy","title":"","headline":"Invest With\\nPerspective.","mutedFrom":1,"subheadline":"Informed decisions begin with understanding the land, its location and its surrounding opportunities.","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"/images/aerial/coast.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Investment Philosophy","title":"","headline":"Invest With\\nPerspective.","mutedFrom":1,"subheadline":"Informed decisions begin with understanding the land, its location and its surrounding opportunities.","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"/images/aerial/coast.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 7, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('e69e3baf-1a64-5057-b62e-25e50c166a4d', '1b314ada-d1ff-56a6-ae9c-4eed60ef2862', 'cta', 'cta', 8, 1, '{"eyebrow":"Begin","title":"","headline":"Your Next Opportunity\\nStarts Here.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Schedule a Consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"Arrange a Site Visit","cta2Href":"/contact?type=site-visit","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Begin","title":"","headline":"Your Next Opportunity\\nStarts Here.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Schedule a Consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"Arrange a Site Visit","cta2Href":"/contact?type=site-visit","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 8, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('7d5bd4ef-c8e0-57ca-a20f-cf1d88c0f90c', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'hero', 'pageHero', 0, 1, '{"eyebrow":"About","title":"","headline":"Beyond Transactions.\\nTowards Possibilities.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"/images/aerial/thatta.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"image","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"About","title":"","headline":"Beyond Transactions.\\nTowards Possibilities.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"/images/aerial/thatta.webp","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"image","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('56d374f3-108e-567e-8b5b-303948b2ed6a', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'who', 'richText', 1, 1, '{"eyebrow":"Who we are","title":"","headline":"","mutedFrom":1,"subheadline":"Gharo Properties is a research-driven land investment and advisory brand. We study the geography of southern Sindh — its highways, ports, industrial zones and settlements — so that every recommendation begins with an understanding of place.","description":"We work across Gharo, Dhabeji, Thatta and the corridors that connect them, supporting buyers, sellers and businesses with clear, documented and responsible guidance.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Who we are","title":"","headline":"","mutedFrom":1,"subheadline":"Gharo Properties is a research-driven land investment and advisory brand. We study the geography of southern Sindh — its highways, ports, industrial zones and settlements — so that every recommendation begins with an understanding of place.","description":"We work across Gharo, Dhabeji, Thatta and the corridors that connect them, supporting buyers, sellers and businesses with clear, documented and responsible guidance.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('0b49d1a3-9164-56e9-a39c-6843766afdcd', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'statements', 'statement', 2, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/coast.webp","imageAlt":"Satellite view of the coastline and creeks west of Gharo","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"","title":"Our mission","text":"Connect investors with informed land opportunities through research, geographical understanding and responsible guidance.","image":"","highlight":[]},{"n":"","title":"Our vision","text":"Become a trusted source of land investment intelligence across emerging geographical corridors.","image":"","highlight":[]}],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/coast.webp","imageAlt":"Satellite view of the coastline and creeks west of Gharo","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"","title":"Our mission","text":"Connect investors with informed land opportunities through research, geographical understanding and responsible guidance.","image":"","highlight":[]},{"n":"","title":"Our vision","text":"Become a trusted source of land investment intelligence across emerging geographical corridors.","image":"","highlight":[]}],"showCounters":true,"limit":4}', 1, 2, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('3e893e79-7a87-5434-b655-3f0f4c9d8bd6', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'approach', 'approach', 3, 1, '{"eyebrow":"Our Approach","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"01","title":"Research","text":"We begin with the ground itself — elevation, drainage, access and the shape of the surrounding plain.","image":"","highlight":[]},{"n":"02","title":"Identify","text":"We locate settlements, ports and anchors of activity that give a parcel its context.","image":"","highlight":[]},{"n":"03","title":"Evaluate","text":"We overlay roads, industrial zones and constraints, and weigh documentation before price.","image":"","highlight":[]},{"n":"04","title":"Connect","text":"We connect informed buyers with land whose position they genuinely understand.","image":"","highlight":[]}],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Our Approach","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[{"n":"01","title":"Research","text":"We begin with the ground itself — elevation, drainage, access and the shape of the surrounding plain.","image":"","highlight":[]},{"n":"02","title":"Identify","text":"We locate settlements, ports and anchors of activity that give a parcel its context.","image":"","highlight":[]},{"n":"03","title":"Evaluate","text":"We overlay roads, industrial zones and constraints, and weigh documentation before price.","image":"","highlight":[]},{"n":"04","title":"Connect","text":"We connect informed buyers with land whose position they genuinely understand.","image":"","highlight":[]}],"showCounters":true,"limit":4}', 1, 3, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('e8f0bccf-619d-5611-ba05-ecfbb0b1f432', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'region', 'region', 4, 1, '{"eyebrow":"Our region","title":"","headline":"Gharo, at the\\ncentre of the corridor.","mutedFrom":1,"subheadline":"","description":"Between Karachi''s port-industrial east and historic Thatta, Gharo sits on the N-5 at the head of Gharo Creek — with the wind corridor to the north and the Indus delta coast to the south.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Our region","title":"","headline":"Gharo, at the\\ncentre of the corridor.","mutedFrom":1,"subheadline":"","description":"Between Karachi''s port-industrial east and historic Thatta, Gharo sits on the N-5 at the head of Gharo Creek — with the wind corridor to the north and the Indus delta coast to the south.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 4, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('2f4ec415-a51b-5f2b-b67f-6ceaf601f39c', '40b07e98-f5df-54b4-a69c-4feff1f6f019', 'cta', 'cta', 5, 1, '{"eyebrow":"","title":"","headline":"Understand the land\\nbefore you own it.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Book a consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"Understand the land\\nbefore you own it.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"Book a consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 5, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('b6158484-10c8-5a66-ac89-12f6fa60c392', 'feac8367-ad44-56cf-8fd9-77b00d3196a2', 'hero', 'pageHero', 0, 1, '{"eyebrow":"Property Discovery","title":"","headline":"Find Land.\\nDiscover Potential.","mutedFrom":1,"subheadline":"","description":"Filter by location, category, area, price and availability — or switch to the map to see every listing in its geographical context.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/fields.webp","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Property Discovery","title":"","headline":"Find Land.\\nDiscover Potential.","mutedFrom":1,"subheadline":"","description":"Filter by location, category, area, price and availability — or switch to the map to see every listing in its geographical context.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/fields.webp","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('97d55ccb-740f-5116-9d83-74def77efa83', 'feac8367-ad44-56cf-8fd9-77b00d3196a2', 'listing', 'listing', 1, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"Demonstration content. All listings below are illustrative placeholders until verified property data is supplied. They do not represent properties offered for sale.","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"Demonstration content. All listings below are illustrative placeholders until verified property data is supplied. They do not represent properties offered for sale.","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('ab98c0bb-454f-5329-b504-ecb93929a032', 'f9ceebce-dad4-5cd0-b9f6-7c378a287bd6', 'hero', 'pageHero', 0, 1, '{"eyebrow":"Geographical Intelligence","title":"","headline":"Opportunity\\nHas An Address.","mutedFrom":1,"subheadline":"","description":"Explore the corridor in satellite, architectural or 3D terrain views. Select any location for context, sources and measured distances.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Geographical Intelligence","title":"","headline":"Opportunity\\nHas An Address.","mutedFrom":1,"subheadline":"","description":"Explore the corridor in satellite, architectural or 3D terrain views. Select any location for context, sources and measured distances.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('ff0a722b-fb7b-5aa7-901b-4c7789eb37d0', 'f9ceebce-dad4-5cd0-b9f6-7c378a287bd6', 'map', 'mapEmbed', 1, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('d7315862-b79d-5b00-a40d-65794b3421ce', '71bcccd3-fed6-5049-ac37-abe84d9796ea', 'hero', 'pageHero', 0, 1, '{"eyebrow":"Rental & Leasing","title":"","headline":"Space For\\nYour Next Move.","mutedFrom":1,"subheadline":"","description":"Yards, warehouses, roadside plots and farmland — leased on monthly or yearly terms.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/port-qasim.webp","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Rental & Leasing","title":"","headline":"Space For\\nYour Next Move.","mutedFrom":1,"subheadline":"","description":"Yards, warehouses, roadside plots and farmland — leased on monthly or yearly terms.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"/images/aerial/port-qasim.webp","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('5c0b5925-44b9-51f8-abff-ac64baf28939', '71bcccd3-fed6-5049-ac37-abe84d9796ea', 'listing', 'listing', 1, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"Demonstration content. Categories and listings shown are illustrative until the rental offering is confirmed.","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"Demonstration content. Categories and listings shown are illustrative until the rental offering is confirmed.","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('036a812e-3648-5425-9180-2f5300a630ce', '71bcccd3-fed6-5049-ac37-abe84d9796ea', 'requirements', 'imageText', 2, 1, '{"eyebrow":"Tailored requirements","title":"","headline":"Need a specific\\nfootprint?","mutedFrom":1,"subheadline":"","description":"Share your operational brief — area, access, power, timeline — and we will shortlist suitable space.","supporting":"","ctaLabel":"Send a requirement","ctaHref":"/contact?type=rental-inquiry","cta2Label":"","cta2Href":"","image":"/images/aerial/dhabeji.webp","imageAlt":"Satellite view of Dhabeji","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Tailored requirements","title":"","headline":"Need a specific\\nfootprint?","mutedFrom":1,"subheadline":"","description":"Share your operational brief — area, access, power, timeline — and we will shortlist suitable space.","supporting":"","ctaLabel":"Send a requirement","ctaHref":"/contact?type=rental-inquiry","cta2Label":"","cta2Href":"","image":"/images/aerial/dhabeji.webp","imageAlt":"Satellite view of Dhabeji","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 2, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('8d80698f-78ca-57b4-ac86-144be0835f80', '0b3517ab-c072-5d9a-b999-64210b6676b6', 'hero', 'pageHero', 0, 1, '{"eyebrow":"Our Services","title":"","headline":"Expertise\\nBeyond Land.","mutedFrom":1,"subheadline":"","description":"Five disciplines, one process: understand the land, its location and its context before any decision.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Our Services","title":"","headline":"Expertise\\nBeyond Land.","mutedFrom":1,"subheadline":"","description":"Five disciplines, one process: understand the land, its location and its context before any decision.","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('c65631c7-e63c-5167-9651-9f82a251416a', '0b3517ab-c072-5d9a-b999-64210b6676b6', 'chapters', 'serviceChapters', 1, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('c044ad08-129e-5a12-820f-30898face831', '0b3517ab-c072-5d9a-b999-64210b6676b6', 'cta', 'cta', 2, 1, '{"eyebrow":"Consultation","title":"","headline":"Start with a\\nconversation.","mutedFrom":1,"subheadline":"Tell us what you are looking for and we will outline how we can help — without obligation.","description":"","supporting":"","ctaLabel":"Book a service consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"Browse land","cta2Href":"/properties","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Consultation","title":"","headline":"Start with a\\nconversation.","mutedFrom":1,"subheadline":"Tell us what you are looking for and we will outline how we can help — without obligation.","description":"","supporting":"","ctaLabel":"Book a service consultation","ctaHref":"/contact?type=general-consultation","cta2Label":"Browse land","cta2Href":"/properties","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"center","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 2, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('8e91cdc4-23a1-56e3-b6c7-049ce6f7004d', '0b6e127f-d44d-586d-a7b7-508c754dddb1', 'hero', 'pageHero', 0, 1, '{"eyebrow":"Contact","title":"","headline":"Let''s Explore\\nWhat''s Next.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"Contact","title":"","headline":"Let''s Explore\\nWhat''s Next.","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 0, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `page_sections` (`id`, `page_id`, `key`, `type`, `position`, `visible`, `content`, `published_at`, `draft_content`, `draft_visible`, `draft_position`, `dirty`, `draft_updated_at`, `created_at`, `updated_at`) VALUES ('9251960d-abf4-5699-9ab1-d6a4086c1d50', '0b6e127f-d44d-586d-a7b7-508c754dddb1', 'form', 'contactForm', 1, 1, '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', CURRENT_TIMESTAMP(3), '{"eyebrow":"","title":"","headline":"","mutedFrom":1,"subheadline":"","description":"","supporting":"","ctaLabel":"","ctaHref":"","cta2Label":"","cta2Href":"","image":"","imageAlt":"","image2":"","image2Alt":"","backgroundImage":"","mobileImage":"","desktopImage":"","video":"","thumbnail":"","backgroundColor":"","overlayOpacity":0.6,"align":"left","spacing":"default","animation":"reveal","animationSpeed":1,"heroMode":"3d","items":[],"showCounters":true,"limit":4}', 1, 1, 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('44a3eb2a-8670-57bc-9a49-9fdbb9e28bfe', 'page', '', 'Beyond Land. Towards Opportunity.', 'Research-driven land investment and real estate advisory across the Gharo, Dhabeji and Thatta corridors of southern Sindh.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('d3a23cd0-b09e-5e94-a563-0f28af6a650e', 'page', 'about', 'About', 'Gharo Properties is a research-driven land investment and advisory brand focused on the emerging corridors of southern Sindh.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('0fa4ae4e-05c8-5699-97a6-fa31b6438975', 'page', 'properties', 'Properties', 'Industrial, commercial, agricultural and investment land along the Gharo, Dhabeji and Thatta corridor.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('33c8845d-1be2-59d4-a756-832b19e800be', 'page', 'map', 'Map', 'Interactive geographical map of the Karachi – Port Qasim – Dhabeji – Gharo – Thatta corridor built from OpenStreetMap, Sentinel-2 and elevation data.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('56f3f4e1-fe19-5a36-8be0-730ad742aa4e', 'page', 'rent', 'Rent', 'Industrial land, commercial plots, warehouses, open storage yards and agricultural leases along the Gharo corridor.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('1029f1fc-dce3-5a2d-ae17-8f4bbd41aca4', 'page', 'services', 'Services', 'Land sales and transactions, marketing, documentation and transfer assistance, industrial and commercial land solutions, and development planning.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `seo_metadata` (`id`, `entity_type`, `entity_key`, `title`, `description`, `updated_at`) VALUES ('710cbd65-2896-5c47-8eaa-cae6c1f4fbf4', 'page', 'contact', 'Contact', 'Enquire about land, rentals, site visits or a consultation with Gharo Properties.', CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `services` (`id`, `slug`, `number`, `title`, `short`, `description`, `points`, `image`, `position`, `status`, `created_at`, `updated_at`) VALUES ('39cc367e-62e0-5d0c-87b5-8b6b121acb5b', 'land-sales-transactions', '01', 'Land Sales & Transactions', 'Supporting informed land acquisitions and property transactions.', 'From first enquiry to final handover, we structure each acquisition around location research, clear terms and a documented process.', '["Acquisition advisory","Site assessment visits","Negotiation support","Transaction coordination"]', '/images/aerial/gharo.webp', 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `services` (`id`, `slug`, `number`, `title`, `short`, `description`, `points`, `image`, `position`, `status`, `created_at`, `updated_at`) VALUES ('90d00b3c-503e-51ea-9e0e-37e4b4b63cbd', 'land-marketing-sales', '02', 'Land Marketing & Sales', 'Strategic property positioning and targeted buyer engagement.', 'We position land for the right audience — presenting location, access and context with clarity rather than noise.', '["Property positioning","Buyer qualification","Listing presentation","Enquiry management"]', '/images/aerial/fields.webp', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `services` (`id`, `slug`, `number`, `title`, `short`, `description`, `points`, `image`, `position`, `status`, `created_at`, `updated_at`) VALUES ('5b1cbc4a-45ce-5c0e-bbd0-2d2a4af23a75', 'documentation-transfer', '03', 'Documentation & Transfer Assistance', 'Guidance throughout documentation, verification and transfer processes.', 'We help you understand the documents involved and coordinate with the relevant offices and licensed professionals at each step.', '["Document checklists","Record verification guidance","Transfer coordination","Referral to legal counsel"]', '/images/aerial/thatta.webp', 2, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `services` (`id`, `slug`, `number`, `title`, `short`, `description`, `points`, `image`, `position`, `status`, `created_at`, `updated_at`) VALUES ('2f2931a7-3977-592f-8bcf-a4fab5bab82e', 'industrial-commercial-solutions', '04', 'Industrial & Commercial Land Solutions', 'Identifying locations aligned with business and industrial requirements.', 'We match operational requirements — access, frontage, utilities, workforce and logistics — to land along the corridor.', '["Requirement briefs","Shortlisting & site tours","Logistics context","Lease or purchase options"]', '/images/aerial/port-qasim.webp', 3, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `services` (`id`, `slug`, `number`, `title`, `short`, `description`, `points`, `image`, `position`, `status`, `created_at`, `updated_at`) VALUES ('674839dc-5f4e-5a66-8ad0-de7ddf64e7a8', 'land-development-planning', '05', 'Land Development & Planning', 'Supporting the evaluation and planning of land development opportunities.', 'We help evaluate what a parcel could become, working alongside surveyors, planners and engineers you appoint.', '["Feasibility framing","Parcel planning input","Consultant coordination","Phasing considerations"]', '/images/aerial/dhabeji.webp', 4, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_categories` (`id`, `label`, `position`) VALUES ('industrial', 'Industrial Land', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_categories` (`id`, `label`, `position`) VALUES ('commercial', 'Commercial Land', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_categories` (`id`, `label`, `position`) VALUES ('agricultural', 'Agricultural Land', 2) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_categories` (`id`, `label`, `position`) VALUES ('investment', 'Investment Land', 3) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('gharo', 'Gharo', 'Gharo', 'town', 24.7409, 67.581, 'A town in Mirpur Sakro taluka, District Thatta, on the N-5 National Highway at the head of Gharo Creek — between Karachi''s port-industrial east and Thatta.', '["On the N-5 National Highway between Karachi and Thatta","Taluka Mirpur Sakro, District Thatta, Sindh","At the head of Gharo Creek, an Indus-delta tidal channel","Gateway to the Gharo–Jhimpir wind corridor to the north-east"]', '["N-5 National Highway","Gharo Creek","Surrounding cultivated plains"]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/296189903', '[]', '2026-11-26', '', 'lg', 1, 0, 1, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('dhabeji', 'Dhabeji', 'Dhabeji', 'town', 24.8116, 67.4991, 'Settlement on the N-5 between Port Qasim and Gharo, with a station on the Karachi–Kotri railway line.', '["On the N-5 National Highway","Dhabeji railway station on the main line (OSM)","Area of the designated Dhabeji Special Economic Zone"]', '["N-5 National Highway","Railway (Main Line)"]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, 11.2, 'Along the OpenStreetMap N-5 alignment, between highway points nearest each town centre', 'OpenStreetMap', 'https://www.openstreetmap.org/node/2775029953', '[]', '2026-11-26', '', 'md', 1, 1, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('dhabeji-sez', 'Dhabeji Special Economic Zone', 'Dhabeji SEZ', 'industrial', 24.8116, 67.4991, 'A CPEC priority Special Economic Zone in Thatta District, being developed on 1,530 acres. Its official boundary is not published in open map data, so the marker shows the Dhabeji locality only.', '["1,530 acres allotted by the Government of Sindh (project allocation, not the town''s area)","Groundbreaking held on 15 July 2023; development work in progress","SEZMC lists N-5 access at 0.5 km and Port Qasim at 22 km","Port Qasim access road and N-5 interchange are planned, not operational"]', '["N-5 National Highway (0.5 km, SEZMC)","Dhabeji Railway Station on ML-1 (9.5 km, SEZMC)","Port Qasim access road — planned"]', 'under-construction', 'approximate', 1530, 'acres', 'project', 'Sindh Economic Zones Management Co. — Dhabeji SEZ', 'https://sezmc.gos.pk/projects/dhabeji-sez/', NULL, '', 'Sindh Economic Zones Management Co. — Dhabeji SEZ', 'https://sezmc.gos.pk/projects/dhabeji-sez/', '[{"name":"Sindh Economic Zones Management Co. — Dhabeji SEZ","url":"https://sezmc.gos.pk/projects/dhabeji-sez/"},{"name":"CPEC Secretariat — Dhabeji SEZ","url":"https://cpec.gov.pk/project-details/54"}]', '2026-11-28', '', 'md', 1, 2, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('port-qasim', 'Port Qasim', 'Port Qasim', 'port', 24.7696, 67.3315, 'Deep-water port east of Karachi, managed by Port Qasim Authority. Marker placed at the Qasim International Container Terminal.', '["Managed by Port Qasim Authority","Qasim International Container Terminal (OSM)","Surrounded by designated industrial zones"]', '["Container terminal","Bin Qasim industrial zones","N-5 connection"]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, 28.8, 'Along the OpenStreetMap N-5 alignment, between highway points nearest each town centre (to the Port Qasim turn-off)', 'OpenStreetMap', 'https://www.openstreetmap.org/relation/15093659', '[]', '2026-11-26', '', 'md', 1, 1, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('karachi', 'Karachi', 'Karachi', 'city', 24.8597, 67.0308, 'Pakistan''s largest city and principal commercial centre — the western anchor of the N-5 corridor.', '["Provincial capital of Sindh","Western terminus of the N-5 National Highway","Southern terminus of the M-9 Motorway"]', '["Karachi Port","Port Qasim","Jinnah International Airport","N-5 / M-9"]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, 44.7, 'Along the OpenStreetMap N-5 alignment, between highway points nearest each town centre (to Quaidabad, eastern Karachi)', 'OpenStreetMap', 'https://www.openstreetmap.org/way/719060401', '[]', '2026-11-26', '', 'md', 1, 1, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('thatta', 'Thatta', 'Thatta', 'city', 24.7469, 67.924, 'Historic city and headquarters of District Thatta — the eastern anchor of the corridor.', '["Headquarters of District Thatta","On the N-5 National Highway","Next to the Makli Necropolis (UNESCO World Heritage Site)"]', '["N-5 National Highway"]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, 35.9, 'Along the OpenStreetMap N-5 alignment, between highway points nearest each town centre', 'OpenStreetMap', 'https://www.openstreetmap.org/node/290232392', '[]', '2026-11-26', '', 'md', 1, 1, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('gujjo', 'Gujjo', 'Gujjo', 'town', 24.7427, 67.7708, 'Roadside settlement on the N-5 between Gharo and Thatta (located from named facilities in OSM).', '["On the N-5 National Highway"]', '[]', 'existing', 'approximate', NULL, NULL, NULL, NULL, NULL, 19.8, 'Along the OpenStreetMap N-5 alignment, between highway points nearest each town centre', 'OpenStreetMap', 'https://www.openstreetmap.org/node/5218044271', '[]', '2026-11-26', '', 'md', 1, 3, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('gharo-creek', 'Gharo Creek', 'Gharo Creek', 'coastal', 24.7465, 67.5195, 'Tidal channel of the Indus-delta coastline, extending inland to Gharo.', '["Tidal channel mapped in OSM"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/relation/21668943', '[]', '2026-11-26', '', 'md', 1, 4, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('dhabeji-station', 'Dhabeji Railway Station', 'Dhabeji Stn', 'railway', 24.8128, 67.5012, 'Railway station at Dhabeji on the Karachi–Kotri main line.', '["Railway station mapped in OSM"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/2775029954', '[]', '2026-11-28', '', 'md', 1, 5, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('jhimpir-station', 'Jhimpir Railway Station', 'Jhimpir Stn', 'railway', 25.0251, 68.0133, 'Railway station at Jhimpir in the wind-energy cluster north-east of Gharo.', '["Railway station mapped in OSM"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/13306443774', '[]', '2026-11-28', '', 'md', 1, 6, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('steel-mills', 'Pakistan Steel Mills', 'Steel Mills', 'industrial', 24.8052, 67.3466, 'Large integrated steel complex adjoining Port Qasim.', '["Industrial land use mapped in OSM"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/way/349173781', '[]', '2026-11-26', '', 'md', 1, 4, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('bin-qasim-industrial', 'Bin Qasim Industrial Park', 'Bin Qasim IP', 'industrial', 24.8311, 67.3378, 'Industrial park within the Bin Qasim industrial belt.', '["Industrial land use mapped in OSM"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/way/1355651280', '[]', '2026-11-26', '', 'md', 1, 5, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('karachi-epz', 'Karachi Export Processing Zone', 'KEPZ', 'industrial', 24.8285, 67.2417, 'Established export processing zone in Landhi, east Karachi.', '["Administered by the Export Processing Zones Authority"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/relation/12184807', '[]', '2026-11-26', '', 'md', 1, 6, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('jinnah-airport', 'Jinnah International Airport', 'JIAP', 'airport', 24.9058, 67.1615, 'Karachi''s international airport, north of the N-5 alignment.', '["International passenger and cargo airport"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/way/435769885', '[]', '2026-11-26', '', 'md', 1, 6, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('makli', 'Makli', 'Makli', 'heritage', 24.7473, 67.8923, 'Home of the Makli Necropolis, a UNESCO World Heritage Site, beside the N-5 approaching Thatta.', '["Historical Monuments at Makli, Thatta — UNESCO World Heritage Site"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/767436872', '[]', '2026-11-26', '', 'md', 1, 5, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('mirpur-sakro', 'Mirpur Sakro', 'Mirpur Sakro', 'town', 24.5472, 67.6278, 'Taluka headquarters south of Gharo, towards the coastal belt.', '["Taluka headquarters, District Thatta"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/767407721', '[]', '2026-11-26', '', 'md', 1, 4, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('keti-bandar', 'Keti Bandar', 'Keti Bandar', 'coastal', 24.1439, 67.4511, 'Coastal town in the Indus delta, at the southern end of the Gharo–Keti Bandar coastal belt.', '["Taluka headquarters, District Thatta","Indus-delta coastline"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/765974222', '[]', '2026-11-26', '', 'md', 1, 4, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('jhimpir', 'Jhimpir', 'Jhimpir', 'energy', 25.0246, 68.0137, 'Town at the centre of the Jhimpir wind cluster, part of the Gharo–Jhimpir wind corridor.', '["Cluster of operational wind farms nearby","Railway station on the Karachi–Kotri line"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/node/8493317357', '[]', '2026-11-26', '', 'md', 1, 3, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('three-gorges-wind', 'Three Gorges First Wind Farm', 'Wind Farm', 'energy', 25.0804, 67.9417, 'Operational wind farm in the Jhimpir area, mapped in OpenStreetMap.', '["Wind energy facility (OSM industrial land use)"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/way/595231005', '[]', '2026-11-26', '', 'md', 1, 5, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('n5', 'N-5 National Highway', 'N-5', 'highway', 24.84853, 67.42881, 'National Highway linking Karachi with Thatta (and beyond to Hyderabad) — the spine of the corridor through Gharo.', '["Existing national highway, mapped as OSM relation 3329631","Passes Port Qasim, Dhabeji, Gharo, Gujjo and Thatta"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/relation/3329631', '[]', '2026-11-26', '', 'md', 1, 3, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_locations` (`id`, `name`, `short`, `kind`, `lat`, `lng`, `summary`, `facts`, `infrastructure`, `infra_status`, `precision`, `area_value`, `area_unit`, `area_scope`, `area_source_name`, `area_source_url`, `road_distance_km`, `road_distance_note`, `source_name`, `source_url`, `sources`, `verified_on`, `image_url`, `marker_size`, `visible`, `priority`, `featured`, `is_primary`, `status`, `created_at`, `updated_at`) VALUES ('m9', 'M-9 Motorway', 'M-9', 'highway', 24.97666, 67.25331, 'Karachi–Hyderabad Motorway, north of the corridor — regional context.', '["Existing motorway, mapped as OSM relation 15747053"]', '[]', 'existing', 'exact', NULL, NULL, NULL, NULL, NULL, NULL, '', 'OpenStreetMap', 'https://www.openstreetmap.org/relation/15747053', '[]', '2026-11-26', '', 'md', 1, 6, 0, 0, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('a7360e19-acb0-51ad-846b-f552462e30e6', 'gharo-n5-industrial-frontage', 'GP-GNIF', 'N-5 Industrial Frontage', 'industrial', 'gharo', 'Gharo, District Thatta', 24.748, 67.598, 10, 'acres', 10, 'on-request', NULL, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'A broad parcel positioned for highway-facing industrial use east of Gharo town.', 'A broad parcel positioned for highway-facing industrial use east of Gharo town.', '["Highway-oriented position","Regular parcel geometry","Suitable for logistics or light industry (subject to approvals)"]', '[]', '', '/images/aerial/gharo.webp', '', '[[67.59678135422999,24.74715873215317],[67.5994250618088,24.74749843362859],[67.59921864577001,24.74884126784683],[67.5965749381912,24.748501566371413],[67.59678135422999,24.74715873215317]]', 'illustrative', '[]', 1, 1, 'published', '2026-11-01', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('5ac5f675-d4ea-59ca-8b51-4ea21bc30dd7', 'a7360e19-acb0-51ad-846b-f552462e30e6', '/images/aerial/gharo.webp', 'N-5 Industrial Frontage — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('40421a98-bd0f-5f9c-ae4a-74f4fa255995', 'a7360e19-acb0-51ad-846b-f552462e30e6', '/images/aerial/corridor.webp', 'N-5 Industrial Frontage — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('997922b6-742e-5a1e-aaac-5fc9598d19d3', 'a7360e19-acb0-51ad-846b-f552462e30e6', '/images/aerial/fields.webp', 'N-5 Industrial Frontage — satellite context', 2) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('377176c7-3783-5121-96e6-9cb3cf68a658', 'dhabeji-industrial-plot', 'GP-DIP', 'Dhabeji Industrial Plot', 'industrial', 'dhabeji', 'Dhabeji, District Thatta', 24.817, 67.512, 4, 'acres', 4, 'asking', 48000000, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'A compact industrial plot in the Dhabeji area, between Port Qasim and Gharo.', 'A compact industrial plot in the Dhabeji area, between Port Qasim and Gharo.', '["Between Port Qasim and Gharo","Compact footprint","Industrial-use enquiry"]', '[]', '', '/images/aerial/dhabeji.webp', '', '[[67.51120350552384,24.81658758834103],[67.51268525308723,24.816445278656563],[67.51279649447616,24.81741241165897],[67.51131474691277,24.817554721343438],[67.51120350552384,24.81658758834103]]', 'illustrative', '[]', 1, 1, 'published', '2026-10-20', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('8021e198-fbbb-5f18-babf-73db2a6cb350', '377176c7-3783-5121-96e6-9cb3cf68a658', '/images/aerial/dhabeji.webp', 'Dhabeji Industrial Plot — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('f256df86-bebd-5194-b457-6305ac53d584', '377176c7-3783-5121-96e6-9cb3cf68a658', '/images/aerial/port-qasim.webp', 'Dhabeji Industrial Plot — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('f51b5701-fa71-5c42-8b02-c306ad653016', 'gharo-commercial-corner', 'GP-GCC', 'Gharo Commercial Corner', 'commercial', 'gharo', 'Gharo Town', 24.744, 67.586, 1.5, 'acres', 1.5, 'asking', 32500000, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'A corner parcel close to Gharo town, suited to roadside commercial use.', 'A corner parcel close to Gharo town, suited to roadside commercial use.', '["Corner position","Close to town services","Commercial-use enquiry"]', '[]', '', '/images/aerial/gharo.webp', '', '[[67.58572366049161,24.743565787595156],[67.58651695140938,24.74382978144766],[67.58627633950839,24.744434212404844],[67.58548304859062,24.74417021855234],[67.58572366049161,24.743565787595156]]', 'illustrative', '[]', 1, 1, 'published', '2026-11-10', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('0ddb7bf0-02af-5e26-a1c4-ac0317aa5b21', 'f51b5701-fa71-5c42-8b02-c306ad653016', '/images/aerial/gharo.webp', 'Gharo Commercial Corner — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('f80bcbbd-362b-5682-88ab-85182c122c13', 'f51b5701-fa71-5c42-8b02-c306ad653016', '/images/aerial/coast.webp', 'Gharo Commercial Corner — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('54baba7a-a264-5ae3-bbdc-cf200d26c529', 'thatta-agricultural-estate', 'GP-TAE', 'Thatta Agricultural Estate', 'agricultural', 'thatta', 'Near Thatta', 24.79, 67.875, 25, 'acres', 25, 'on-request', NULL, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'Open agricultural land in the cultivated plains west of Thatta.', 'Open agricultural land in the cultivated plains west of Thatta.', '["Large contiguous area","Cultivated surroundings","Long-horizon holding"]', '[]', '', '/images/aerial/thatta.webp', '', '[[67.872478546206,24.78957520867938],[67.87700811377748,24.788543012141357],[67.877521453794,24.790424791320618],[67.87299188622252,24.79145698785864],[67.872478546206,24.78957520867938]]', 'illustrative', '[]', 1, 1, 'published', '2026-09-28', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('9ec84683-b10f-5b58-b106-d82b6bb0443a', '54baba7a-a264-5ae3-bbdc-cf200d26c529', '/images/aerial/thatta.webp', 'Thatta Agricultural Estate — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('c96c4e2c-7fa7-5236-9989-6eefd9fdd685', '54baba7a-a264-5ae3-bbdc-cf200d26c529', '/images/aerial/fields.webp', 'Thatta Agricultural Estate — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('ac2bfc80-86b1-5208-9623-cd3b7f5ab75f', 'gujjo-investment-land', 'GP-GIL', 'Gujjo Investment Land', 'investment', 'gujjo', 'Gujjo, N-5 corridor', 24.752, 67.76, 8, 'acres', 8, 'asking', 26000000, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'Land between Gharo and Thatta for buyers taking a long-term view of the corridor.', 'Land between Gharo and Thatta for buyers taking a long-term view of the corridor.', '["Between Gharo and Thatta","Flexible future use (subject to approvals)","Long-term holding"]', '[]', '', '/images/aerial/fields.webp', '', '[[67.75896341054155,24.751267790830404],[67.76113796244653,24.751406812025657],[67.76103658945846,24.752732209169594],[67.75886203755348,24.75259318797434],[67.75896341054155,24.751267790830404]]', 'illustrative', '[]', 0, 1, 'published', '2026-10-05', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('0086f319-5077-5b09-b07b-e4227de6f39c', 'ac2bfc80-86b1-5208-9623-cd3b7f5ab75f', '/images/aerial/fields.webp', 'Gujjo Investment Land — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('3ad627aa-0fb1-5690-899c-8dcba3ad6eeb', 'ac2bfc80-86b1-5208-9623-cd3b7f5ab75f', '/images/aerial/corridor.webp', 'Gujjo Investment Land — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('d3458d4e-1237-52c5-a9f2-64dfc0ae2e4c', 'port-qasim-logistics-yard', 'GP-PQLY', 'Port Qasim Logistics Land', 'industrial', 'port-qasim', 'Bin Qasim, Karachi', 24.83, 67.385, 5, 'acres', 5, 'on-request', NULL, 'under-offer', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'Land near the Bin Qasim industrial belt for logistics and storage enquiries.', 'Land near the Bin Qasim industrial belt for logistics and storage enquiries.', '["Near the Bin Qasim industrial belt","Logistics-oriented","Under offer"]', '[]', '', '/images/aerial/port-qasim.webp', '', '[[67.38461358564952,24.829144744874256],[67.38600385436261,24.829878130779722],[67.38538641435049,24.83085525512574],[67.3839961456374,24.830121869220275],[67.38461358564952,24.829144744874256]]', 'illustrative', '[]', 0, 1, 'published', '2026-08-14', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('25b7f34a-91d4-5b39-8753-36c992c7e8fd', 'd3458d4e-1237-52c5-a9f2-64dfc0ae2e4c', '/images/aerial/port-qasim.webp', 'Port Qasim Logistics Land — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('28352a8c-b97e-5d89-ba66-35402d807cfa', 'd3458d4e-1237-52c5-a9f2-64dfc0ae2e4c', '/images/aerial/dhabeji.webp', 'Port Qasim Logistics Land — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('60c9f0ae-8c8d-5c95-91b1-785a80932d77', 'mirpur-sakro-farmland', 'GP-MSF', 'Mirpur Sakro Farmland', 'agricultural', 'mirpur-sakro', 'Mirpur Sakro', 24.565, 67.64, 40, 'acres', 40, 'asking', 60000000, 'available', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'Extensive farmland in the plains south of Gharo.', 'Extensive farmland in the plains south of Gharo.', '["Large holding","Rural setting","Agricultural use"]', '[]', '', '/images/aerial/coast.webp', '', '[[67.6368789517458,24.564671117593967],[67.64215997975361,24.562911158577283],[67.6431210482542,24.565328882406035],[67.63784002024639,24.56708884142272],[67.6368789517458,24.564671117593967]]', 'illustrative', '[]', 0, 1, 'published', '2026-07-30', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('d12a4525-be86-5134-b427-c8feb3ae0efe', '60c9f0ae-8c8d-5c95-91b1-785a80932d77', '/images/aerial/coast.webp', 'Mirpur Sakro Farmland — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('d5c0cb5f-4fe5-59c5-bc48-ae8c78d384df', '60c9f0ae-8c8d-5c95-91b1-785a80932d77', '/images/aerial/fields.webp', 'Mirpur Sakro Farmland — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `properties` (`id`, `slug`, `property_code`, `title`, `category_id`, `location_id`, `locality`, `lat`, `lng`, `area_value`, `area_unit`, `area_acres`, `price_type`, `price_pkr`, `availability`, `documentation_status`, `documentation_note`, `summary`, `description`, `highlights`, `amenities`, `road_access`, `featured_image`, `video_url`, `boundary`, `boundary_provenance`, `nearby_location_ids`, `featured`, `is_demo`, `status`, `listed_on`, `created_at`, `updated_at`) VALUES ('f38c14b7-e33b-5dbb-bbb5-eac18fb09803', 'dhabeji-commercial-strip', 'GP-DCS', 'Dhabeji Commercial Strip', 'commercial', 'dhabeji', 'Dhabeji', 24.808, 67.495, 2, 'acres', 2, 'on-request', NULL, 'sold', 'not-provided', 'Documentation has not been supplied for this demonstration listing. Ownership, title and approvals must be independently verified before any transaction.', 'A narrow commercial strip close to the Dhabeji settlement.', 'A narrow commercial strip close to the Dhabeji settlement.', '["Linear frontage","Near Dhabeji settlement","Sold"]', '[]', '', '/images/aerial/dhabeji.webp', '', '[[67.49432174774837,24.807590763966203],[67.49581129307401,24.80795549921152],[67.49567825225164,24.808409236033796],[67.494188706926,24.80804450078848],[67.49432174774837,24.807590763966203]]', 'illustrative', '[]', 0, 1, 'published', '2026-06-12', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('e64e74b4-14cd-5694-9a47-c66bcf9c49ec', 'f38c14b7-e33b-5dbb-bbb5-eac18fb09803', '/images/aerial/dhabeji.webp', 'Dhabeji Commercial Strip — satellite context', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `property_images` (`id`, `property_id`, `url`, `alt`, `position`) VALUES ('1aac672c-69d6-5e31-9277-27d66c2896fe', 'f38c14b7-e33b-5dbb-bbb5-eac18fb09803', '/images/aerial/corridor.webp', 'Dhabeji Commercial Strip — satellite context', 1) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('018147c9-e844-52e9-a129-8d2e2f054677', 'gharo-open-industrial-yard', 'Open Industrial Yard', 'industrial', 'gharo', 'Gharo', '2 acres', 87120, 'amount', 350000, 'monthly', '', '', '2027-01-01', '/images/aerial/gharo.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('b1000187-0958-59bf-a274-612d3c8b8ba5', '018147c9-e844-52e9-a129-8d2e2f054677', '/images/aerial/gharo.webp', 'Open Industrial Yard', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('76feaf9c-14b6-591a-9374-bb9837f160cc', 'dhabeji-warehouse-shell', 'Warehouse Shell', 'warehouse', 'dhabeji', 'Dhabeji', '24,000 sq ft', 24000, 'amount', 480000, 'monthly', '', '', '2026-12-15', '/images/aerial/dhabeji.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('53c29db8-e1d0-528a-a6d2-d2f07f0b6b2c', '76feaf9c-14b6-591a-9374-bb9837f160cc', '/images/aerial/dhabeji.webp', 'Warehouse Shell', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('f902f2da-54bf-513a-9363-53327bcff104', 'port-qasim-storage-yard', 'Container Storage Yard', 'storage-yard', 'port-qasim', 'Bin Qasim', '3 acres', 130680, 'on-request', NULL, 'monthly', '', '', '2027-02-01', '/images/aerial/port-qasim.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('3a12e06c-9f4e-5815-a185-1bcfedad1667', 'f902f2da-54bf-513a-9363-53327bcff104', '/images/aerial/port-qasim.webp', 'Container Storage Yard', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('5325e86c-75fe-5ab6-b441-fcdede48a646', 'gharo-roadside-commercial', 'Roadside Commercial Plot', 'commercial', 'gharo', 'Gharo, N-5', '0.5 acre', 21780, 'amount', 1800000, 'yearly', '', '', '2026-12-01', '/images/aerial/corridor.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('6d9a6730-af08-50bf-94f6-70aa8108dced', '5325e86c-75fe-5ab6-b441-fcdede48a646', '/images/aerial/corridor.webp', 'Roadside Commercial Plot', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('66007aa5-f9d1-523a-a288-79bbec746029', 'thatta-farm-lease', 'Farmland Lease', 'agricultural', 'thatta', 'Near Thatta', '15 acres', 653400, 'amount', 900000, 'yearly', '', '', '2027-03-01', '/images/aerial/thatta.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('ccae0ee0-03fa-5c9a-bba9-5b659e352e83', '66007aa5-f9d1-523a-a288-79bbec746029', '/images/aerial/thatta.webp', 'Farmland Lease', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rentals` (`id`, `slug`, `title`, `category`, `location_id`, `locality`, `area_label`, `area_sqft`, `rent_type`, `rent_pkr`, `rent_term`, `lease_terms`, `deposit`, `available_from`, `image`, `description`, `facilities`, `property_status`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('758d2da3-7718-55f8-b1a4-5f21f5217a54', 'gujjo-light-industrial', 'Light Industrial Land', 'industrial', 'gujjo', 'Gujjo', '1 acre', 43560, 'amount', 150000, 'monthly', '', '', '2027-01-15', '/images/aerial/fields.webp', '', '[]', 'available', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `rental_images` (`id`, `rental_id`, `url`, `alt`, `position`) VALUES ('586a0e70-5e98-53f3-927e-962c6fdc9277', '758d2da3-7718-55f8-b1a4-5f21f5217a54', '/images/aerial/fields.webp', 'Light Industrial Land', 0) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_routes` (`id`, `ref`, `name`, `infra_status`, `source_url`, `verified_on`, `lines`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('n5', 'N-5', 'N-5 National Highway', 'existing', 'https://www.openstreetmap.org/relation/3329631', '2026-11-27', '[[[67.43053,24.84598],[67.42999,24.84757],[67.42881,24.84853],[67.37981,24.8678],[67.37757,24.86834],[67.37324,24.86813],[67.34258,24.85888],[67.32491,24.86157]],[[67.20318,24.86716],[67.20556,24.86344]],[[67.30037,24.8663],[67.30444,24.86714],[67.30809,24.86599]],[[67.20313,24.8671],[67.20211,24.86828],[67.19064,24.87748]],[[67.20549,24.86341],[67.20313,24.8671]],[[67.17304,24.88496],[67.17666,24.88441],[67.17961,24.88321]],[[67.50293,24.81057],[67.4956,24.81441]],[[67.44232,24.83824],[67.44906,24.83745]],[[67.17886,24.88339],[67.17653,24.88434],[67.17304,24.88487]],[[67.19071,24.87753],[67.20239,24.86815],[67.20318,24.86716]],[[67.47886,24.82313],[67.46613,24.82972]],[[67.48818,24.81827],[67.48642,24.81917]],[[67.4813,24.82199],[67.48579,24.81962]],[[67.47587,24.82479],[67.47893,24.82322]],[[67.44904,24.83734],[67.44225,24.83814]],[[67.46623,24.82978],[67.47587,24.82479]],[[67.48676,24.81911],[67.48823,24.81835]],[[67.51546,24.80029],[67.52777,24.78884]],[[67.49565,24.8145],[67.50387,24.81021],[67.51546,24.80029]],[[67.51535,24.80022],[67.50768,24.80692]],[[67.50768,24.80692],[67.50293,24.81057]],[[67.52771,24.78871],[67.51806,24.7977]],[[67.51806,24.7977],[67.51535,24.80022]],[[67.52777,24.78884],[67.53616,24.7811]],[[67.536,24.78107],[67.52771,24.78871]],[[67.76463,24.74019],[67.77061,24.74272],[67.77225,24.74298],[67.79428,24.74316],[67.79961,24.74218],[67.8058,24.74209]],[[67.95739,24.79256],[67.95782,24.79287]],[[67.99215,24.82728],[68.02254,24.85754],[68.02466,24.86161],[68.02587,24.86295],[68.03204,24.86759],[68.03398,24.87018],[68.04565,24.87752],[68.05007,24.87948],[68.05281,24.87993],[68.05358,24.8804],[68.05431,24.88311],[68.05835,24.89104],[68.05997,24.89333],[68.06248,24.89496],[68.06699,24.90108],[68.0713,24.9094],[68.07407,24.91236],[68.07395,24.91452],[68.07424,24.91516],[68.08799,24.91432],[68.09531,24.92281],[68.0976,24.92407],[68.10215,24.92752],[68.10601,24.93312],[68.11897,24.96476],[68.13158,24.98125],[68.13863,24.98609],[68.14623,24.99474],[68.15123,24.9966],[68.1591,24.99682],[68.1676,25.00023],[68.16968,25.00301],[68.18705,25.01383],[68.18996,25.01619],[68.19026,25.01919],[68.19325,25.02212],[68.19976,25.02375]],[[67.29273,24.8643],[67.25845,24.85591]],[[67.20556,24.86344],[67.20891,24.8583]],[[67.30157,24.86643],[67.30089,24.86627]],[[67.19064,24.87748],[67.18714,24.87954]],[[67.18718,24.87959],[67.19071,24.87753]],[[67.17961,24.88321],[67.18231,24.88222],[67.18718,24.87959]],[[67.18714,24.87954],[67.18223,24.88213],[67.17886,24.88339]],[[67.21471,24.85482],[67.21278,24.85499],[67.21105,24.85566],[67.20878,24.85826]],[[67.21516,24.85494],[67.23036,24.85491],[67.23989,24.85415],[67.24345,24.85435],[67.24885,24.8532],[67.25403,24.85504],[67.2927,24.86442]],[[67.20878,24.85826],[67.20549,24.86341]],[[67.20891,24.8583],[67.21113,24.85575],[67.2127,24.85509],[67.21474,24.85489]],[[67.21518,24.8548],[67.21471,24.85482]],[[67.21474,24.85489],[67.21516,24.85494]],[[67.22674,24.85475],[67.21518,24.8548]],[[67.23163,24.85474],[67.22674,24.85475]],[[67.25845,24.85591],[67.25388,24.85491],[67.24843,24.85306],[67.24361,24.85423],[67.23969,24.85406],[67.23163,24.85474]],[[67.30017,24.86605],[67.29948,24.86593]],[[67.30037,24.8663],[67.30037,24.8663]],[[67.30089,24.86627],[67.30043,24.86616]],[[67.3249,24.86176],[67.34276,24.85904],[67.37182,24.86786],[67.37602,24.86857],[67.38023,24.86779],[67.39979,24.85993]],[[67.30804,24.86588],[67.30447,24.86703],[67.30157,24.86643]],[[67.29643,24.86519],[67.29273,24.8643]],[[67.29948,24.86593],[67.29643,24.86519]],[[67.29763,24.86561],[67.3001,24.86622]],[[67.2927,24.86442],[67.29763,24.86561]],[[67.43065,24.84503],[67.43102,24.84248],[67.43271,24.84019],[67.43471,24.83915],[67.43852,24.83865]],[[67.43064,24.84597],[67.43065,24.84503]],[[67.43054,24.84502],[67.43053,24.84598]],[[67.43849,24.83855],[67.43439,24.8391],[67.43256,24.84013],[67.43078,24.84286],[67.43054,24.84502]],[[67.59321,24.74039],[67.59157,24.74054]],[[67.59157,24.74054],[67.58329,24.74132],[67.58144,24.74192],[67.57167,24.7485],[67.5545,24.76364],[67.536,24.78107]],[[67.53616,24.7811],[67.55453,24.76379],[67.57229,24.74818],[67.5822,24.74171],[67.59131,24.74074]],[[67.59131,24.74074],[67.59333,24.74056]],[[67.59333,24.74056],[67.59596,24.7395],[67.60508,24.73043],[67.60677,24.72971],[67.60912,24.72955],[67.69195,24.73292],[67.70346,24.73596],[67.74117,24.73946],[67.75919,24.73963],[67.76343,24.74008]],[[67.76332,24.73995],[67.75893,24.73951],[67.74247,24.73944],[67.70296,24.73582],[67.69202,24.73281],[67.60841,24.7294],[67.60615,24.7298],[67.60456,24.73066],[67.59583,24.73944],[67.59321,24.74039]],[[67.87526,24.7446],[67.89018,24.74372],[67.89897,24.75084]],[[67.87498,24.74466],[67.87526,24.7446]],[[67.89992,24.75165],[67.90079,24.75218],[67.90197,24.75214],[67.9059,24.74984],[67.90715,24.74955]],[[67.89897,24.75084],[67.89992,24.75165]],[[67.90735,24.74952],[67.9142,24.74868],[67.91804,24.75083],[67.92441,24.75148],[67.92549,24.75189]],[[67.90715,24.74955],[67.90735,24.74952]],[[67.95739,24.79256],[67.93805,24.76782]],[[67.87491,24.74455],[67.85801,24.74523],[67.83922,24.74353],[67.81694,24.74209],[67.80608,24.74196]],[[67.46572,24.82994],[67.45231,24.83683]],[[67.46613,24.82972],[67.46572,24.82994]],[[67.46579,24.83002],[67.46623,24.82978]],[[67.45234,24.83696],[67.46579,24.83002]],[[67.48574,24.81952],[67.48125,24.82188]],[[67.48642,24.81917],[67.48574,24.81952]],[[67.48649,24.81925],[67.48676,24.81911]],[[67.48579,24.81962],[67.48649,24.81925]],[[67.49522,24.81471],[67.49565,24.8145]],[[67.4913,24.81675],[67.49522,24.81471]],[[67.4956,24.81441],[67.49518,24.81463]],[[67.49518,24.81463],[67.49126,24.81665]],[[67.48823,24.81835],[67.48838,24.81828]],[[67.48838,24.81828],[67.4913,24.81675]],[[67.48833,24.8182],[67.48818,24.81827]],[[67.49126,24.81665],[67.48833,24.8182]],[[67.43852,24.83865],[67.43926,24.83858]],[[67.43926,24.83858],[67.44232,24.83824]],[[67.43918,24.83847],[67.43849,24.83855]],[[67.44225,24.83814],[67.43918,24.83847]],[[67.32451,24.86162],[67.31635,24.8631],[67.30804,24.86588]],[[67.30809,24.86599],[67.31661,24.86313],[67.32458,24.8618]],[[67.76424,24.74014],[67.76463,24.74019]],[[67.76424,24.74004],[67.76382,24.73999]],[[67.76382,24.73999],[67.76332,24.73995]],[[67.76343,24.74008],[67.76385,24.74011]],[[67.76385,24.74011],[67.76424,24.74014]],[[67.76453,24.74006],[67.76424,24.74004]],[[67.99117,24.82623],[67.99215,24.82728]],[[67.95782,24.79287],[67.99117,24.82623]],[[67.93682,24.76619],[67.93664,24.76595]],[[67.9352,24.76416],[67.92549,24.75189]],[[67.47912,24.82312],[67.4813,24.82199]],[[67.47893,24.82322],[67.47912,24.82312]],[[67.47906,24.82303],[67.47886,24.82313]],[[67.48125,24.82188],[67.47906,24.82303]],[[67.44927,24.83743],[67.45234,24.83696]],[[67.44906,24.83745],[67.44927,24.83743]],[[67.44926,24.83732],[67.44904,24.83734]],[[67.45231,24.83683],[67.44926,24.83732]],[[67.80608,24.74196],[67.80579,24.74197]],[[67.80579,24.74197],[67.79928,24.74211],[67.79479,24.74302],[67.77274,24.74292],[67.77062,24.74258],[67.76453,24.74006]],[[67.8058,24.74209],[67.80611,24.74208]],[[67.80611,24.74208],[67.81283,24.74199],[67.82236,24.74253],[67.85878,24.74538],[67.87498,24.74466]],[[67.93664,24.76595],[67.9352,24.76416]],[[67.93805,24.76782],[67.93682,24.76619]],[[67.41099,24.85558],[67.416,24.85362]],[[67.416,24.85362],[67.42926,24.84843],[67.43027,24.84737],[67.43064,24.84597]],[[67.40137,24.85931],[67.41099,24.85558]],[[67.39979,24.85993],[67.40137,24.85931]]]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_routes` (`id`, `ref`, `name`, `infra_status`, `source_url`, `verified_on`, `lines`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('m9', 'M-9', 'Karachi–Hyderabad Motorway', 'existing', 'https://www.openstreetmap.org/relation/15747053', '2026-11-27', '[[[67.23312,24.98195],[67.25331,24.97666],[67.26252,24.97619]],[[67.12119,24.97646],[67.12154,24.97683]],[[67.12165,24.97672],[67.12128,24.97636]],[[67.27626,24.97807],[67.30465,24.98799]],[[67.30465,24.98799],[67.32046,24.99351]],[[67.21636,24.98424],[67.14215,24.99502],[67.1396,24.99443],[67.13765,24.99324],[67.12165,24.97672]],[[67.0874,24.94615],[67.10771,24.96249],[67.11905,24.97423]],[[67.26252,24.97603],[67.25247,24.97665],[67.23306,24.9818]],[[67.26252,24.97619],[67.26369,24.97616]],[[67.26369,24.97599],[67.26252,24.97603]],[[67.26369,24.97616],[67.27041,24.97619],[67.27626,24.97807]],[[67.30473,24.9879],[67.27184,24.97637],[67.26879,24.97586],[67.26369,24.97599]],[[67.5016,25.06963],[67.46234,25.04626],[67.44125,25.04116],[67.43265,25.03685],[67.41207,25.03176]],[[67.50154,25.06974],[67.50202,25.07004]],[[67.50211,25.06994],[67.5016,25.06963]],[[67.50202,25.07004],[67.51794,25.07958],[67.52169,25.08104],[67.52546,25.0813],[67.56231,25.08096],[67.56604,25.08185],[67.67224,25.16117],[67.67434,25.16232],[67.67868,25.16327],[67.72242,25.16592],[67.72662,25.16547],[67.75289,25.16029]],[[67.37461,25.0222],[67.37128,25.02132],[67.36838,25.01954],[67.35728,25.00762],[67.35414,25.00531],[67.32186,24.99388]],[[67.37574,25.02249],[67.37461,25.0222]],[[67.37576,25.02263],[67.40909,25.0311]],[[67.37455,25.02232],[67.37576,25.02263]],[[67.40909,25.0311],[67.41207,25.03187]],[[67.40912,25.03098],[67.37574,25.02249]],[[67.41207,25.03176],[67.40912,25.03098]],[[67.41207,25.03187],[67.43303,25.03712],[67.44121,25.04131],[67.46226,25.04637],[67.50154,25.06974]],[[67.75286,25.16013],[67.72322,25.16577],[67.67868,25.16313],[67.67523,25.16246],[67.67141,25.16034],[67.56614,25.08173],[67.56401,25.08098],[67.56198,25.08079],[67.52431,25.08118],[67.52175,25.08089],[67.5189,25.07992],[67.50211,25.06994]],[[67.75289,25.16029],[67.75441,25.15999]],[[67.75441,25.15999],[67.75666,25.15957],[67.75981,25.15979],[67.77443,25.16403],[67.7776,25.16527],[67.78211,25.16835]],[[67.75436,25.15983],[67.75286,25.16013]],[[67.78211,25.16835],[67.78288,25.16891]],[[67.78288,25.16891],[67.79037,25.17429],[67.79401,25.176],[67.87851,25.19985]],[[67.78294,25.16882],[67.7822,25.16829]],[[67.7822,25.16829],[67.77841,25.16555],[67.77455,25.16389],[67.75987,25.15963],[67.75667,25.15943],[67.75436,25.15983]],[[67.87849,25.19966],[67.79405,25.1759],[67.79044,25.17421],[67.78294,25.16882]],[[67.12154,24.97683],[67.13752,24.99336],[67.13976,24.99466],[67.1419,24.99512],[67.21642,24.98452]],[[67.11914,24.97413],[67.1069,24.96159],[67.08751,24.94603]],[[67.32046,24.99351],[67.32181,24.99398]],[[67.32181,24.99398],[67.35366,25.00519],[67.35691,25.00742],[67.36878,25.02005],[67.37099,25.02133],[67.37455,25.02232]],[[67.32051,24.99341],[67.30473,24.9879]],[[67.32186,24.99388],[67.32051,24.99341]],[[67.23306,24.9818],[67.21636,24.98424]],[[67.21642,24.98452],[67.22772,24.98309],[67.23312,24.98195]],[[67.12128,24.97636],[67.11914,24.97413]],[[67.11905,24.97423],[67.12119,24.97646]]]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('bin-qasim-industrial-park', 'Bin Qasim Industrial Park', 'industrial', 'existing', 'https://www.openstreetmap.org/way/1355651280', '[[[67.32922,24.84246],[67.32922,24.84246]]]', '[67.32922,24.84246]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('pakistan-steel-mills', 'Pakistan Steel Mills', 'industrial', 'existing', 'https://www.openstreetmap.org/way/349173781', '[[[67.34311,24.81178],[67.34311,24.81178]]]', '[67.34311,24.81178]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('karachi-epz', 'Karachi Export Processing Zone', 'industrial', 'existing', 'https://www.openstreetmap.org/relation/12184807', '[[[67.23255,24.82727],[67.23255,24.82727]]]', '[67.23255,24.82727]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('nwiz-port-qasim', 'North Western Industrial Zone, Port Qasim', 'industrial', 'existing', 'https://www.openstreetmap.org/way/521722596', '[[[67.32285,24.84429],[67.32285,24.84429]]]', '[67.32285,24.84429]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('qict', 'Qasim International Container Terminal', 'port', 'existing', 'https://www.openstreetmap.org/relation/15093659', '[[[67.33727,24.77491],[67.33727,24.77491]]]', '[67.33727,24.77491]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('port-qasim-coal-power', 'Port Qasim Coal Power Plant', 'energy', 'existing', 'https://www.openstreetmap.org/way/452185211', '[[[67.36779,24.77988],[67.36779,24.77988]]]', '[67.36779,24.77988]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('bin-qasim-power', 'Bin Qasim Power Plant', 'energy', 'existing', 'https://www.openstreetmap.org/way/245063536', '[[[67.3547,24.78708],[67.3547,24.78708]]]', '[67.3547,24.78708]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('three-gorges-wind', 'Three Gorges First Wind Farm', 'wind', 'existing', 'https://www.openstreetmap.org/way/595231005', '[[[67.94392,25.07937],[67.94392,25.07937]]]', '[67.94392,25.07937]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `map_zones` (`id`, `name`, `kind`, `infra_status`, `source_url`, `rings`, `centroid`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('makli-necropolis', 'Makli Necropolis (UNESCO World Heritage Site)', 'heritage', 'existing', 'https://www.openstreetmap.org/way/218814079', '[[[67.90441,24.76782],[67.90441,24.76782]]]', '[67.90441,24.76782]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('b542adc2-f1ec-5c22-b206-6ce7d916eda5', '01', 'Discover Gharo', 'From the regional view, the camera settles on Gharo — on the N-5 at the head of Gharo Creek.', '["24.7409°N, 67.5810°E","District Thatta, Sindh"]', 67.581, 24.7409, 30, 38, 0, 40, 0, '["gharo"]', '[]', 'gharo', 1, 0, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('567bef81-a3e2-5d4c-8a4f-737f9c5c8373', '02', 'The Surrounding Region', 'Cultivated plains to the south and east, the creek to the west, Dhabeji and Gujjo along the highway.', '["Gharo Creek — Indus-delta tidal channel","Taluka Mirpur Sakro"]', 67.6, 24.73, 46, 42, -6, 60, 0, '["gharo","gharo-creek","dhabeji","gujjo","mirpur-sakro"]', '[]', 'gharo', 1, 1, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('8282b8b5-cd6d-512f-beaf-295c97f92845', '03', 'National Highway Connectivity', 'The N-5 alignment, drawn from OpenStreetMap, runs through Gharo between Karachi and Thatta.', '["Quaidabad → Thatta ≈ 80.6 km along the mapped N-5","Gharo → Thatta ≈ 35.9 km","Gharo → Dhabeji ≈ 11.2 km"]', 67.5, 24.79, 78, 44, 0, 100, 1, '["gharo","karachi","dhabeji","gujjo","thatta","n5"]', '[]', 'gharo', 1, 2, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('0068b05f-8188-5e35-b991-a376ff9b913b', '04', 'Industrial Connectivity', 'Dhabeji, and the Dhabeji Special Economic Zone under development in Thatta District.', '["Dhabeji SEZ: 1,530-acre project allocation (SEZMC / CPEC)","Groundbreaking 15 July 2023 — development in progress","Official SEZ boundary not yet published in open data"]', 67.53, 24.79, 22, 50, 14, 30, 1, '["gharo","dhabeji","dhabeji-sez","dhabeji-station"]', '["industrial"]', 'dhabeji-sez', 1, 3, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('c2e2d9fa-ed69-577d-87a9-2d6641509131', '05', 'Port Connectivity', 'Port Qasim and the Bin Qasim industrial belt, west along the N-5. Planned links are labelled as planned.', '["Gharo → Port Qasim turn-off ≈ 28.8 km via N-5","Port Qasim Authority — Qasim International Container Terminal","Dhabeji SEZ–Port Qasim access road: planned"]', 67.42, 24.8, 40, 46, -10, 56, 1, '["gharo","port-qasim","steel-mills","bin-qasim-industrial","dhabeji"]', '["port","industrial","energy"]', 'port-qasim', 1, 4, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('50c807ec-c4eb-5413-b0dd-f35887b992f2', '06', 'Energy & Regional Landscape', 'Wind farms of the Gharo–Jhimpir corridor to the north-east; cultivated plains around Gharo.', '["Jhimpir wind cluster — operational wind farms (OSM)","Agricultural plains between Gharo and Thatta"]', 67.78, 24.88, 70, 44, -18, 90, 1, '["gharo","jhimpir","three-gorges-wind","thatta"]', '["wind"]', 'jhimpir', 1, 5, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('1a96c1d3-8439-52a4-9d4f-6e9fa4a0b406', '07', 'Greater Regional Connectivity', 'Karachi to the west, Thatta to the east, the delta coast to the south — with Gharo between them.', '["M-9 Motorway — regional context to the north","Keti Bandar — Indus-delta coast"]', 67.55, 24.7, 108, 36, -4, 140, 1, '["gharo","karachi","port-qasim","dhabeji","thatta","jhimpir","keti-bandar","m9"]', '["port","industrial","wind"]', 'gharo', 1, 6, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `connectivity_chapters` (`id`, `n`, `title`, `text`, `facts`, `target_lng`, `target_lat`, `distance`, `polar`, `azimuth`, `mobile_distance`, `route`, `labels`, `zones`, `focus_location_id`, `duration`, `position`, `visible`, `status`, `created_at`, `updated_at`) VALUES ('53fd08c8-1fa3-55a9-b199-87431564edf6', '08', 'Explore Gharo', 'Back to Gharo. Enter the interactive map, or discover land around it.', '[]', 67.581, 24.7409, 26, 40, 12, 36, 1, '["gharo","dhabeji","gujjo","gharo-creek"]', '[]', 'gharo', 1, 7, 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_projects` (`id`, `slug`, `name`, `property_id`, `provenance`, `boundary`, `center_lng`, `center_lat`, `camera`, `images`, `is_demo`, `status`, `created_at`, `updated_at`) VALUES ('7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'gharo-n5-frontage-layout', 'N-5 Industrial Frontage — Illustrative Layout', 'a7360e19-acb0-51ad-846b-f552462e30e6', 'illustrative', '[[67.59678135422999,24.74715873215317],[67.5994250618088,24.74749843362859],[67.59921864577001,24.74884126784683],[67.5965749381912,24.748501566371413],[67.59678135422999,24.74715873215317]]', 67.598, 24.748, '{"zoom":15.6,"pitch":45,"bearing":-12}', '[]', 1, 'published', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('c740abdc-7a33-514e-a20e-91895833b72c', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'A-1', '[[67.59681060172848,24.747178922581497],[67.59727589426234,24.74723871004117],[67.59717764022787,24.74787789912905],[67.59671234769401,24.74781811166938],[67.59681060172848,24.747178922581497]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'N-5 side (illustrative)', 'not-provided', 0, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('2deae133-c8bf-5172-8373-bac1c64f2b55', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'A-2', '[[67.59733934324423,24.74724686287658],[67.5978046357781,24.747306650336252],[67.59770638174363,24.747945839424133],[67.59724108920976,24.74788605196446],[67.59733934324423,24.74724686287658]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'N-5 side (illustrative)', 'not-provided', 1, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('abaca286-ba3f-5c5d-8328-4c45a596cc00', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'A-3', '[[67.59786808476,24.747314803171662],[67.59833337729387,24.74737459063134],[67.5982351232594,24.74801377971922],[67.59776983072553,24.747953992259543],[67.59786808476,24.747314803171662]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'under-offer', 'N-5 side (illustrative)', 'not-provided', 2, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('6634ab4b-c6a4-50c9-8b53-e5d97a1d3d3f', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'A-4', '[[67.59839682627576,24.747382743466748],[67.59886211880963,24.74744253092642],[67.59876386477517,24.7480817200143],[67.59829857224129,24.74802193255463],[67.59839682627576,24.747382743466748]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'N-5 side (illustrative)', 'not-provided', 3, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('38139249-1613-58d6-aa48-addb864a0ae8', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'A-5', '[[67.59892556779153,24.74745068376183],[67.59939086032539,24.747510471221503],[67.59929260629092,24.748149660309384],[67.59882731375706,24.74808987284971],[67.59892556779153,24.74745068376183]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'sold', 'N-5 side (illustrative)', 'not-provided', 4, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('0cc6d8ee-68f2-5b29-913a-f31406de5f63', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'B-1', '[[67.59670739370908,24.74785033969062],[67.59717268624294,24.74791012715029],[67.59707443220847,24.748549316238172],[67.59660913967461,24.7484895287785],[67.59670739370908,24.74785033969062]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'Internal access (illustrative)', 'not-provided', 5, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('4fe01fc1-27a1-55c8-b5ce-073adad5e71c', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'B-2', '[[67.59723613522483,24.7479182799857],[67.59770142775871,24.747978067445374],[67.59760317372424,24.748617256533255],[67.59713788119036,24.74855746907358],[67.59723613522483,24.7479182799857]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'Internal access (illustrative)', 'not-provided', 6, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('f9cb0059-e275-565d-95b3-1ea6702c0e69', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'B-3', '[[67.5977648767406,24.747986220280783],[67.59823016927447,24.74804600774046],[67.59813191524,24.74868519682834],[67.59766662270613,24.748625409368664],[67.5977648767406,24.747986220280783]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'sold', 'Internal access (illustrative)', 'not-provided', 7, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('cd358270-8a4c-5eab-83f9-506270689c24', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'B-4', '[[67.59829361825636,24.74805416057587],[67.59875891079024,24.74811394803554],[67.59866065675577,24.748753137123423],[67.5981953642219,24.74869334966375],[67.59829361825636,24.74805416057587]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'under-offer', 'Internal access (illustrative)', 'not-provided', 8, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+INSERT INTO `land_parcels` (`id`, `project_id`, `plot_number`, `ring`, `area_sqm`, `dimensions`, `category`, `price_type`, `price_pkr`, `availability`, `road_frontage`, `documentation_status`, `position`, `created_at`, `updated_at`) VALUES ('7eced390-1ff5-5282-afaf-9ba485faee9f', '7b1cb6ec-b8b8-5adf-bf16-1e1af158a2d9', 'B-5', '[[67.59882235977213,24.74812210087095],[67.59928765230599,24.748181888330624],[67.59918939827152,24.748821077418505],[67.59872410573766,24.748761289958832],[67.59882235977213,24.74812210087095]]', 3668, 'Illustrative', 'industrial', 'on-request', NULL, 'available', 'Internal access (illustrative)', 'not-provided', 9, CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+SET UNIQUE_CHECKS = 1;
+SET FOREIGN_KEY_CHECKS = 1;

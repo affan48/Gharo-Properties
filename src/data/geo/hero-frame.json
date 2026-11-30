@@ -1,0 +1,15 @@
+{
+  "west": 67.49,
+  "east": 67.71,
+  "south": 24.67,
+  "north": 24.81,
+  "texWidth": 2564,
+  "texHeight": 1796,
+  "demWidth": 256,
+  "demHeight": 179,
+  "elevMin": -60,
+  "elevMax": 460,
+  "observedMin": -24,
+  "observedMax": 100,
+  "vegetation": 3738
+}

@@ -1,0 +1,95 @@
+import type { FieldSpec } from "./ui";
+import type { SectionType } from "@/lib/content/schema";
+
+const H = (name: string, label: string, hint?: string): FieldSpec => ({ name, label, type: "heading", hint });
+const text = (name: string, label: string, hint?: string): FieldSpec => ({ name, label, type: "text", hint });
+const area = (name: string, label: string, rows = 3, hint?: string): FieldSpec => ({ name, label, type: "textarea", rows, hint });
+const media = (name: string, label: string, accept: "image" | "video" = "image", hint?: string): FieldSpec => ({ name, label, type: "media", accept, hint });
+
+const headline: FieldSpec[] = [
+  text("eyebrow", "Eyebrow text"),
+  { name: "headline", label: "Headline", type: "textarea", rows: 3, hint: "One line per row — line breaks are preserved." },
+  { name: "mutedFrom", label: "Muted tone from line", type: "number", min: 0, max: 10, step: 1, hint: "Lines from this index (0-based) render in the softer tone." },
+];
+const cta = (two = false): FieldSpec[] => [
+  H("cta", "Calls to action"),
+  text("ctaLabel", "Primary CTA label"),
+  { name: "ctaHref", label: "Primary CTA destination", type: "url", hint: "e.g. /properties or /contact?type=site-visit" },
+  ...(two ? [text("cta2Label", "Secondary CTA label"), { name: "cta2Href", label: "Secondary CTA destination", type: "url" } as FieldSpec] : []),
+];
+const presentation: FieldSpec[] = [
+  H("presentation", "Presentation"),
+  { name: "backgroundColor", label: "Background colour (optional)", type: "color" },
+  { name: "overlayOpacity", label: "Overlay intensity", type: "number", min: 0, max: 1, step: 0.05, hint: "0 = none, 1 = strongest" },
+  { name: "align", label: "Text alignment", type: "select", options: ["left", "center", "right"].map((v) => ({ value: v, label: v })) },
+  { name: "spacing", label: "Section spacing", type: "select", options: ["compact", "default", "airy"].map((v) => ({ value: v, label: v })) },
+  { name: "animation", label: "Animation preset", type: "select", options: [{ value: "reveal", label: "Masked reveal" }, { value: "fade", label: "Fade" }, { value: "none", label: "None" }] },
+  { name: "animationSpeed", label: "Animation speed", type: "number", min: 0.5, max: 2, step: 0.1 },
+];
+const items = (withHighlight = false, withImage = true): FieldSpec => ({
+  name: "items",
+  label: "Items",
+  type: "objectList",
+  itemLabel: "Item",
+  max: 12,
+  fields: [
+    { name: "n", label: "Number", type: "text" },
+    { name: "title", label: "Title", type: "text" },
+    { name: "text", label: "Text", type: "textarea", rows: 2 },
+    ...(withImage ? [{ name: "image", label: "Image", type: "media" } as FieldSpec] : []),
+    ...(withHighlight ? [{ name: "highlight", label: "Map highlights", type: "stringList", hint: "Location ids (e.g. gharo, dhabeji) or z:industrial / z:port / z:wind" } as FieldSpec] : []),
+  ],
+});
+
+export function sectionFields(type: SectionType): FieldSpec[] {
+  switch (type) {
+    case "hero":
+      return [
+        H("mode", "Hero mode", "Switch between the interactive 3D landscape, a cinematic video or a still image."),
+        { name: "heroMode", label: "Mode", type: "select", options: [{ value: "3d", label: "Interactive 3D landscape" }, { value: "video", label: "Cinematic background video" }, { value: "image", label: "High-resolution image" }] },
+        ...headline,
+        area("subheadline", "Supporting text", 2),
+        ...cta(),
+        H("media", "Media", "Also used as the poster/fallback for 3D and video modes."),
+        media("backgroundImage", "Background image"),
+        media("desktopImage", "Desktop-specific image (optional)"),
+        media("mobileImage", "Mobile-specific image (optional)"),
+        text("imageAlt", "Image alt text"),
+        media("video", "Background video (MP4/WebM)", "video"),
+        media("thumbnail", "Video poster / thumbnail"),
+        { name: "overlayOpacity", label: "Overlay intensity", type: "number", min: 0, max: 1, step: 0.05 },
+      ];
+    case "intro":
+      return [...headline, area("subheadline", "Supporting text", 3), media("image", "Primary image"), text("imageAlt", "Primary image alt"), media("image2", "Secondary image"), text("image2Alt", "Secondary image alt"), { name: "showCounters", label: "Show measured distance counters", type: "toggle" }, ...presentation];
+    case "connectivity":
+      return [...headline, ...cta(true), { name: "heading-ch", label: "Chapters", type: "heading", hint: "Chapter titles, facts and cameras are edited in Map & Locations → Connectivity chapters." }];
+    case "why":
+      return [text("eyebrow", "Eyebrow text"), items(true), ...presentation];
+    case "featured":
+      return [...headline, area("description", "Description", 3), { name: "limit", label: "Number of featured properties", type: "number", min: 1, max: 12, step: 1 }, ...cta(), ...presentation];
+    case "landExplorer":
+      return [...headline, area("description", "Description", 3), { name: "heading-lp", label: "Land project", type: "heading", hint: "The explorer shows the published land project linked to a featured property (Land Cutting Manager)." }];
+    case "services":
+      return [...headline, ...cta(), { name: "heading-sv", label: "Services", type: "heading", hint: "Service entries are edited in Services." }];
+    case "philosophy":
+      return [...headline, area("subheadline", "Supporting text", 3), media("backgroundImage", "Background image"), ...presentation];
+    case "cta":
+      return [...headline, area("subheadline", "Supporting text", 2), ...cta(true), ...presentation];
+    case "pageHero":
+      return [...headline, area("description", "Intro text", 3), text("supporting", "Small caption (e.g. coordinates)"), media("image", "Wide image below the headline (optional)"), text("imageAlt", "Image alt text"), media("backgroundImage", "Full-height background (switches to parallax hero)"), media("mobileImage", "Mobile background (optional)"), ...presentation];
+    case "richText":
+      return [...headline, area("subheadline", "Lead paragraph", 3), area("description", "Body", 8, "Separate paragraphs with a blank line."), ...cta(), ...presentation];
+    case "imageText":
+      return [...headline, area("description", "Text", 4), media("image", "Image"), text("imageAlt", "Image alt text"), ...cta(), { name: "align", label: "Image side", type: "select", options: [{ value: "left", label: "Image right" }, { value: "right", label: "Image left" }] }];
+    case "statement":
+      return [items(false, false), media("image", "Image below"), text("imageAlt", "Image alt text")];
+    case "approach":
+      return [text("eyebrow", "Eyebrow text"), items(false, false)];
+    case "region":
+      return [...headline, area("description", "Description", 3)];
+    case "listing":
+      return [area("supporting", "Demonstration notice (shown while any listing is a demo)", 2)];
+    default:
+      return [{ name: "heading-x", label: "This module has no editable content", type: "heading", hint: "Its data is managed in its own admin area." }];
+  }
+}

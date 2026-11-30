@@ -1,0 +1,259 @@
+import { z } from "zod";
+
+/**
+ * Schema-validated content model shared by the public site, the admin portal and the seed generator.
+ * Every field degrades to a safe default (`.catch`) so malformed database content can never break a page.
+ */
+
+const s = (d = "", max = 5000) => z.string().max(max).catch(d);
+const n = (d: number, min = -Infinity, max = Infinity) => z.coerce.number().min(min).max(max).catch(d);
+const b = (d: boolean) => z.boolean().catch(d);
+const url = (d = "") =>
+  z
+    .string()
+    .max(2000)
+    .refine((v) => v === "" || v.startsWith("/") || /^https?:\/\//.test(v) || v.startsWith("#") || v.startsWith("mailto:") || v.startsWith("tel:"), "Invalid URL")
+    .catch(d);
+/** Object whose fields all self-default; non-object input becomes {} so nested defaults always apply. */
+const obj = <T extends z.ZodRawShape>(shape: T) =>
+  z.preprocess((v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {}), z.object(shape));
+const hex = (d: string) => z.string().regex(/^#[0-9a-fA-F]{6}$/).catch(d);
+
+/* ------------------------------ Settings ------------------------------ */
+
+export const linkSchema = z.object({ label: s("", 80), href: url("/") });
+
+export const settingsSchema = obj({
+  brand: obj({
+      name: s("Gharo Properties", 80),
+      tagline: s("Beyond Land. Towards Opportunity.", 120),
+      description: s(
+        "Research-driven land investment and real estate advisory across the Gharo, Dhabeji and Thatta corridors of southern Sindh.",
+        400
+      ),
+      logoUrl: url(""),
+      logoAltUrl: url(""),
+      mobileLogoUrl: url(""),
+      faviconUrl: url(""),
+    }),
+  contact: obj({
+      isPlaceholder: b(true),
+      phone: s("+92 300 0000000", 40),
+      whatsapp: z.string().regex(/^\d{8,15}$/).catch("923000000000"),
+      email: z.string().email().catch("info@example.com"),
+      address: s("Office address to be confirmed — Gharo, District Thatta, Sindh", 240),
+      hours: s("Mon – Sat · 10:00 – 18:00 PKT", 120),
+      officeLng: n(67.5853, -180, 180),
+      officeLat: n(24.7418, -90, 90),
+    }),
+  social: z.array(linkSchema).max(12).catch([]),
+  header: obj({
+      ctaLabel: s("Enquire", 30),
+      ctaHref: url("/contact"),
+      showCurrentPage: b(true),
+    }),
+  footer: obj({
+      description: s("", 400),
+      copyright: s("© {year} Gharo Properties. All rights reserved.", 200),
+      columns: z
+        .array(z.object({ title: s("", 60), links: z.array(linkSchema).max(12).catch([]) }))
+        .max(4)
+        .catch([]),
+    }),
+  appearance: obj({
+      ink: hex("#071321"),
+      ink2: hex("#0B1B2D"),
+      surface: hex("#10243A"),
+      deep: hex("#19354C"),
+      bone: hex("#EAE8E1"),
+      mist: hex("#94A3B8"),
+      gold: hex("#B9A17C"),
+      headingFont: z.enum(["manrope", "sora"]).catch("manrope"),
+      bodyFont: z.enum(["dm-sans", "inter"]).catch("dm-sans"),
+      sectionSpacing: z.enum(["compact", "default", "airy"]).catch("default"),
+      buttonStyle: z.enum(["pill", "square"]).catch("pill"),
+      overlayStrength: n(1, 0.4, 1.6),
+    }),
+  animation: obj({
+      cursor: b(true),
+      preloader: b(true),
+      preloaderStyle: z.enum(["contour", "minimal"]).catch("contour"),
+      intensity: n(1, 0, 1.5),
+      smoothScroll: b(true),
+      lerp: n(0.12, 0.06, 0.2),
+      wheelMultiplier: n(1.15, 0.6, 1.6),
+      touchMultiplier: n(1.2, 0.6, 2),
+      scrub: n(0.6, 0, 2),
+      desktopPinnedScale: n(0.85, 0.5, 1.2),
+      mobileSmoothScroll: b(false),
+      mobilePinnedScale: n(0.55, 0.35, 1),
+      mobileReduced3D: b(true),
+      reducedMotion: z.enum(["respect", "minimal"]).catch("respect"),
+    }),
+  map: obj({
+      primaryLocationId: s("gharo", 80),
+    }),
+});
+export type SiteSettings = z.output<typeof settingsSchema>;
+export const parseSettings = (raw: unknown): SiteSettings => settingsSchema.parse(raw ?? {});
+
+/* ------------------------------ Navigation ------------------------------ */
+
+export const navItemSchema = z.object({
+  id: s(""),
+  label: s("", 40),
+  href: url("/"),
+  image: url(""),
+  visible: b(true),
+  position: n(0),
+});
+export type NavItem = z.output<typeof navItemSchema>;
+
+/* ------------------------------ Sections ------------------------------ */
+
+export const SECTION_TYPES = [
+  "hero",
+  "intro",
+  "connectivity",
+  "why",
+  "featured",
+  "landExplorer",
+  "services",
+  "philosophy",
+  "cta",
+  "pageHero",
+  "richText",
+  "imageText",
+  "statement",
+  "approach",
+  "region",
+  "listing",
+  "contactForm",
+  "mapEmbed",
+  "serviceChapters",
+] as const;
+export type SectionType = (typeof SECTION_TYPES)[number];
+
+/** Labels used by the admin editor. */
+export const SECTION_TYPE_LABEL: Record<SectionType, string> = {
+  hero: "Home hero banner",
+  intro: "Brand introduction",
+  connectivity: "Gharo connectivity map",
+  why: "Why Gharo (horizontal chapters)",
+  featured: "Featured properties",
+  landExplorer: "Land cutting explorer",
+  services: "Services list",
+  philosophy: "Investment philosophy",
+  cta: "Call to action",
+  pageHero: "Page hero",
+  richText: "Rich text",
+  imageText: "Image & text",
+  statement: "Mission / vision statements",
+  approach: "Approach sequence",
+  region: "Region map",
+  listing: "Listings grid",
+  contactForm: "Contact form",
+  mapEmbed: "Interactive map",
+  serviceChapters: "Service chapters",
+};
+
+const itemSchema = z.object({
+  n: s("", 8),
+  title: s("", 120),
+  text: s("", 600),
+  image: url(""),
+  highlight: z.array(z.string().max(60)).max(10).catch([]),
+});
+
+export const sectionContentSchema = obj({
+  eyebrow: s("", 120),
+  title: s("", 160),
+  /** one line per row; lines from `mutedFrom` onward render in the muted tone */
+  headline: s("", 400),
+  mutedFrom: n(1, 0, 10),
+  subheadline: s("", 400),
+  description: s("", 3000),
+  supporting: s("", 1200),
+  ctaLabel: s("", 60),
+  ctaHref: url(""),
+  cta2Label: s("", 60),
+  cta2Href: url(""),
+  image: url(""),
+  imageAlt: s("", 240),
+  image2: url(""),
+  image2Alt: s("", 240),
+  backgroundImage: url(""),
+  mobileImage: url(""),
+  desktopImage: url(""),
+  video: url(""),
+  thumbnail: url(""),
+  backgroundColor: z.union([hex(""), z.literal("")]).catch(""),
+  overlayOpacity: n(0.6, 0, 1),
+  align: z.enum(["left", "center", "right"]).catch("left"),
+  spacing: z.enum(["compact", "default", "airy"]).catch("default"),
+  animation: z.enum(["reveal", "fade", "none"]).catch("reveal"),
+  animationSpeed: n(1, 0.5, 2),
+  /** type-specific options */
+  heroMode: z.enum(["3d", "video", "image"]).catch("3d"),
+  items: z.array(itemSchema).max(20).catch([]),
+  showCounters: b(true),
+  limit: n(4, 1, 12),
+});
+export type SectionContent = z.output<typeof sectionContentSchema>;
+export const parseSectionContent = (raw: unknown): SectionContent => sectionContentSchema.parse(raw ?? {});
+
+export interface Section {
+  id: string;
+  page: string;
+  key: string;
+  type: SectionType;
+  position: number;
+  visible: boolean;
+  content: SectionContent;
+}
+
+export const headlineLines = (c: SectionContent) => c.headline.split(/\r?\n/).filter((l) => l.trim().length);
+
+/* ------------------------------ Pages / SEO ------------------------------ */
+
+export interface PageRecord {
+  id: string;
+  slug: string; // "" for home
+  title: string;
+  isSystem: boolean;
+  status: "draft" | "published";
+}
+
+export const seoSchema = z.object({
+  title: s("", 120),
+  description: s("", 320),
+  canonical: url(""),
+  ogTitle: s("", 120),
+  ogDescription: s("", 320),
+  ogImage: url(""),
+  noindex: b(false),
+});
+export type SeoMeta = z.output<typeof seoSchema>;
+
+/* ------------------------------ Connectivity ------------------------------ */
+
+export const chapterSchema = z.object({
+  id: s(""),
+  n: s("01", 4),
+  title: s("", 80),
+  text: s("", 400),
+  facts: z.array(z.string().max(160)).max(4).catch([]),
+  targetLng: n(67.58, 60, 75),
+  targetLat: n(24.74, 20, 30),
+  distance: n(40, 4, 160),
+  polar: n(40, 0, 80),
+  azimuth: n(0, -180, 180),
+  mobileDistance: n(0, 0, 200),
+  route: n(0, 0, 1),
+  labels: z.array(z.string().max(80)).max(30).catch([]),
+  zones: z.array(z.enum(["industrial", "port", "energy", "wind", "heritage"])).catch([]),
+  focusLocationId: s("", 80),
+  duration: n(1, 0.4, 3),
+  position: n(0),
+});
+export type Chapter = z.output<typeof chapterSchema>;

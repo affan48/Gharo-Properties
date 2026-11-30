@@ -1,0 +1,697 @@
+// Gharo Properties — MySQL / MariaDB schema (cPanel compatible).
+// InnoDB + utf8mb4. No PostGIS: geometry is stored as GeoJSON-style JSON and validated in the app.
+// Connection URLs live in prisma.config.ts (Prisma 7).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider     = "mysql"
+  relationMode = "foreignKeys"
+}
+
+/* ============================== Authentication & administration ============================== */
+
+model User {
+  id               String    @id @default(uuid()) @db.Char(36)
+  email            String    @unique @db.VarChar(191)
+  fullName         String    @default("") @map("full_name") @db.VarChar(120)
+  passwordHash     String    @map("password_hash") @db.VarChar(255)
+  active           Boolean   @default(true)
+  failedLogins     Int       @default(0) @map("failed_logins")
+  lockedUntil      DateTime? @map("locked_until") @db.DateTime(3)
+  lastLoginAt      DateTime? @map("last_login_at") @db.DateTime(3)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt        DateTime? @map("deleted_at") @db.DateTime(3)
+
+  roles            UserRole[]
+  sessions         Session[]
+  resetTokens      PasswordResetToken[]
+  auditLogs        AuditLog[]
+  enquiryNotes     EnquiryNote[]
+  assignedEnquiries Enquiry[] @relation("EnquiryAssignee")
+  assignments      EnquiryAssignment[] @relation("AssignmentUser")
+  assignmentsMade  EnquiryAssignment[] @relation("AssignmentBy")
+  mediaUploaded    MediaAsset[]
+  revisions        SectionRevision[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String           @id @db.VarChar(40)
+  label       String           @db.VarChar(80)
+  description String           @default("") @db.VarChar(400)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @db.VarChar(40)
+  label       String           @db.VarChar(120)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Char(36)
+  roleId    String   @map("role_id") @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.VarChar(40)
+  permissionId String     @map("permission_id") @db.VarChar(40)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// Database-backed sessions. Only a SHA-256 hash of the cookie token is stored.
+model Session {
+  id         String   @id @default(uuid()) @db.Char(36)
+  tokenHash  String   @unique @map("token_hash") @db.Char(64)
+  userId     String   @map("user_id") @db.Char(36)
+  csrfSecret String   @map("csrf_secret") @db.Char(64)
+  ipHash     String   @default("") @map("ip_hash") @db.VarChar(64)
+  userAgent  String   @default("") @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.DateTime(3)
+  expiresAt  DateTime @map("expires_at") @db.DateTime(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Char(36)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  userId    String    @map("user_id") @db.Char(36)
+  createdBy String?   @map("created_by") @db.Char(36)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Login attempts per IP/email (rate limiting without Redis).
+model LoginAttempt {
+  id        BigInt   @id @default(autoincrement())
+  key       String   @db.VarChar(191)
+  success   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([key, createdAt])
+  @@map("login_attempts")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @map("actor_id") @db.Char(36)
+  actorEmail String   @default("") @map("actor_email") @db.VarChar(191)
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(60)
+  entityId   String   @default("") @map("entity_id") @db.VarChar(191)
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType])
+  @@index([actorId])
+  @@map("audit_logs")
+}
+
+/* ============================== Website content ============================== */
+
+enum PublishStatus {
+  draft
+  published
+  archived
+}
+
+model Page {
+  id        String        @id @default(uuid()) @db.Char(36)
+  slug      String        @unique @db.VarChar(191) // "" = home
+  title     String        @db.VarChar(160)
+  isSystem  Boolean       @default(false) @map("is_system")
+  status    PublishStatus @default(draft)
+  position  Int           @default(0)
+  createdAt DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt DateTime?     @map("deleted_at") @db.DateTime(3)
+  sections  PageSection[]
+
+  @@index([status])
+  @@map("pages")
+}
+
+/// Published state (content/visible/position + publishedAt) and the staff-only draft state (draft_*) in one row.
+/// Public queries select only the published columns.
+model PageSection {
+  id             String            @id @default(uuid()) @db.Char(36)
+  pageId         String            @map("page_id") @db.Char(36)
+  key            String            @db.VarChar(80)
+  type           String            @db.VarChar(40)
+  position       Int               @default(0)
+  visible        Boolean           @default(true)
+  content        Json
+  publishedAt    DateTime?         @map("published_at") @db.DateTime(3)
+  draftContent   Json              @map("draft_content")
+  draftVisible   Boolean           @default(true) @map("draft_visible")
+  draftPosition  Int               @default(0) @map("draft_position")
+  dirty          Boolean           @default(false)
+  draftUpdatedAt DateTime          @default(now()) @map("draft_updated_at") @db.DateTime(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.DateTime(3)
+  page           Page              @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  revisions      SectionRevision[]
+
+  @@unique([pageId, key])
+  @@index([pageId, position])
+  @@map("page_sections")
+}
+
+model SectionRevision {
+  id        String      @id @default(uuid()) @db.Char(36)
+  sectionId String      @map("section_id") @db.Char(36)
+  content   Json
+  visible   Boolean
+  position  Int
+  note      String      @default("") @db.VarChar(200)
+  createdBy String?     @map("created_by") @db.Char(36)
+  createdAt DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  section   PageSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  author    User?       @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([sectionId, createdAt])
+  @@map("section_revisions")
+}
+
+model SiteSetting {
+  id        String   @id @default("global") @db.VarChar(40)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String?  @map("updated_by") @db.Char(36)
+
+  @@map("site_settings")
+}
+
+model AnimationSetting {
+  id        String   @id @default("global") @db.VarChar(40)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String?  @map("updated_by") @db.Char(36)
+
+  @@map("animation_settings")
+}
+
+model NavigationItem {
+  id        String   @id @default(uuid()) @db.Char(36)
+  menu      String   @default("header") @db.VarChar(40)
+  label     String   @db.VarChar(80)
+  href      String   @db.VarChar(500)
+  image     String   @default("") @db.VarChar(1000)
+  visible   Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([menu, position])
+  @@map("navigation_items")
+}
+
+model FooterColumn {
+  id        String       @id @default(uuid()) @db.Char(36)
+  title     String       @db.VarChar(80)
+  position  Int          @default(0)
+  links     FooterLink[]
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("footer_columns")
+}
+
+model FooterLink {
+  id       String       @id @default(uuid()) @db.Char(36)
+  columnId String       @map("column_id") @db.Char(36)
+  label    String       @db.VarChar(80)
+  href     String       @db.VarChar(500)
+  position Int          @default(0)
+  column   FooterColumn @relation(fields: [columnId], references: [id], onDelete: Cascade)
+
+  @@index([columnId, position])
+  @@map("footer_links")
+}
+
+model Service {
+  id          String        @id @default(uuid()) @db.Char(36)
+  slug        String        @unique @db.VarChar(191)
+  number      String        @default("") @db.VarChar(8)
+  title       String        @db.VarChar(160)
+  short       String        @default("") @db.VarChar(400)
+  description String        @default("") @db.Text
+  points      Json
+  image       String        @default("") @db.VarChar(1000)
+  position    Int           @default(0)
+  status      PublishStatus @default(published)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt   DateTime?     @map("deleted_at") @db.DateTime(3)
+
+  @@index([status, position])
+  @@map("services")
+}
+
+model SeoMetadata {
+  id            String   @id @default(uuid()) @db.Char(36)
+  entityType    String   @map("entity_type") @db.VarChar(20)
+  entityKey     String   @map("entity_key") @db.VarChar(191)
+  title         String   @default("") @db.VarChar(160)
+  description   String   @default("") @db.VarChar(400)
+  canonical     String   @default("") @db.VarChar(500)
+  ogTitle       String   @default("") @map("og_title") @db.VarChar(160)
+  ogDescription String   @default("") @map("og_description") @db.VarChar(400)
+  ogImage       String   @default("") @map("og_image") @db.VarChar(1000)
+  noindex       Boolean  @default(false)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@unique([entityType, entityKey])
+  @@map("seo_metadata")
+}
+
+model Redirect {
+  id         String   @id @default(uuid()) @db.Char(36)
+  fromPath   String   @unique @map("from_path") @db.VarChar(191)
+  toPath     String   @map("to_path") @db.VarChar(500)
+  statusCode Int      @default(308) @map("status_code")
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@map("redirects")
+}
+
+/* ============================== Property management ============================== */
+
+model PropertyCategory {
+  id         String     @id @db.VarChar(40) // industrial | commercial | agricultural | investment | ...
+  label      String     @db.VarChar(80)
+  position   Int        @default(0)
+  properties Property[]
+
+  @@map("property_categories")
+}
+
+model Property {
+  id                  String             @id @default(uuid()) @db.Char(36)
+  slug                String             @unique @db.VarChar(191)
+  propertyCode        String?            @unique @map("property_code") @db.VarChar(40)
+  title               String             @db.VarChar(200)
+  categoryId          String             @map("category_id") @db.VarChar(40)
+  locationId          String?            @map("location_id") @db.VarChar(80)
+  locality            String             @default("") @db.VarChar(200)
+  lat                 Decimal            @db.Decimal(10, 7)
+  lng                 Decimal            @db.Decimal(10, 7)
+  areaValue           Decimal            @map("area_value") @db.Decimal(14, 4)
+  areaUnit            String             @default("acres") @map("area_unit") @db.VarChar(16)
+  areaAcres           Decimal            @map("area_acres") @db.Decimal(14, 4)
+  priceType           String             @default("on-request") @map("price_type") @db.VarChar(16)
+  pricePkr            Decimal?           @map("price_pkr") @db.Decimal(16, 2)
+  availability        String             @default("available") @db.VarChar(16)
+  documentationStatus String             @default("not-provided") @map("documentation_status") @db.VarChar(32)
+  documentationNote   String             @default("") @map("documentation_note") @db.Text
+  summary             String             @default("") @db.VarChar(800)
+  description         String             @default("") @db.Text
+  highlights          Json
+  amenities           Json
+  roadAccess          String             @default("") @map("road_access") @db.VarChar(300)
+  featuredImage       String             @default("") @map("featured_image") @db.VarChar(1000)
+  videoUrl            String             @default("") @map("video_url") @db.VarChar(1000)
+  boundary            Json?
+  boundaryProvenance  String             @default("illustrative") @map("boundary_provenance") @db.VarChar(32)
+  nearbyLocationIds   Json               @map("nearby_location_ids")
+  featured            Boolean            @default(false)
+  isDemo              Boolean            @default(false) @map("is_demo")
+  status              PublishStatus      @default(draft)
+  listedOn            DateTime           @default(now()) @map("listed_on") @db.Date
+  createdAt           DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt           DateTime?          @map("deleted_at") @db.DateTime(3)
+  category            PropertyCategory   @relation(fields: [categoryId], references: [id], onUpdate: Cascade)
+  location            MapLocation?       @relation(fields: [locationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  images              PropertyImage[]
+  documents           PropertyDocument[]
+  landProjects        LandProject[]
+
+  @@index([status, featured])
+  @@index([categoryId])
+  @@index([locationId])
+  @@map("properties")
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid()) @db.Char(36)
+  propertyId String   @map("property_id") @db.Char(36)
+  url        String   @db.VarChar(1000)
+  alt        String   @default("") @db.VarChar(300)
+  position   Int      @default(0)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, position])
+  @@map("property_images")
+}
+
+/// Private documents (survey files, title copies). Stored under UPLOAD_DIR/private — never publicly routable.
+model PropertyDocument {
+  id            String       @id @default(uuid()) @db.Char(36)
+  propertyId    String?      @map("property_id") @db.Char(36)
+  landProjectId String?      @map("land_project_id") @db.Char(36)
+  kind          String       @default("survey") @db.VarChar(32)
+  name          String       @db.VarChar(200)
+  storagePath   String       @map("storage_path") @db.VarChar(500)
+  mime          String       @db.VarChar(100)
+  sizeBytes     Int          @default(0) @map("size_bytes")
+  uploadedBy    String?      @map("uploaded_by") @db.Char(36)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  property      Property?    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  landProject   LandProject? @relation(fields: [landProjectId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@index([landProjectId])
+  @@map("property_documents")
+}
+
+model Rental {
+  id             String        @id @default(uuid()) @db.Char(36)
+  slug           String        @unique @db.VarChar(191)
+  title          String        @db.VarChar(200)
+  category       String        @db.VarChar(32)
+  locationId     String?       @map("location_id") @db.VarChar(80)
+  locality       String        @default("") @db.VarChar(200)
+  lat            Decimal?      @db.Decimal(10, 7)
+  lng            Decimal?      @db.Decimal(10, 7)
+  areaLabel      String        @default("") @map("area_label") @db.VarChar(80)
+  areaSqft       Decimal       @default(0) @map("area_sqft") @db.Decimal(14, 2)
+  rentType       String        @default("amount") @map("rent_type") @db.VarChar(16)
+  rentPkr        Decimal?      @map("rent_pkr") @db.Decimal(16, 2)
+  rentTerm       String        @default("monthly") @map("rent_term") @db.VarChar(16)
+  leaseTerms     String        @default("") @map("lease_terms") @db.Text
+  deposit        String        @default("") @db.VarChar(300)
+  availableFrom  DateTime?     @map("available_from") @db.Date
+  image          String        @default("") @db.VarChar(1000)
+  description    String        @default("") @db.Text
+  facilities     Json
+  propertyStatus String        @default("available") @map("property_status") @db.VarChar(16)
+  isDemo         Boolean       @default(false) @map("is_demo")
+  status         PublishStatus @default(draft)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt      DateTime?     @map("deleted_at") @db.DateTime(3)
+  location       MapLocation?  @relation(fields: [locationId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  images         RentalImage[]
+
+  @@index([status])
+  @@map("rentals")
+}
+
+model RentalImage {
+  id       String @id @default(uuid()) @db.Char(36)
+  rentalId String @map("rental_id") @db.Char(36)
+  url      String @db.VarChar(1000)
+  alt      String @default("") @db.VarChar(300)
+  position Int    @default(0)
+  rental   Rental @relation(fields: [rentalId], references: [id], onDelete: Cascade)
+
+  @@index([rentalId, position])
+  @@map("rental_images")
+}
+
+/* ============================== Geographic information ============================== */
+
+model MapLocation {
+  id               String        @id @db.VarChar(80)
+  name             String        @db.VarChar(160)
+  short            String        @default("") @db.VarChar(60)
+  kind             String        @db.VarChar(20)
+  lat              Decimal       @db.Decimal(10, 7)
+  lng              Decimal       @db.Decimal(10, 7)
+  summary          String        @default("") @db.Text
+  facts            Json
+  infrastructure   Json
+  infraStatus      String        @default("existing") @map("infra_status") @db.VarChar(24)
+  precision        String        @default("exact") @db.VarChar(16)
+  areaValue        Decimal?      @map("area_value") @db.Decimal(14, 4)
+  areaUnit         String?       @map("area_unit") @db.VarChar(16)
+  areaScope        String?       @map("area_scope") @db.VarChar(20)
+  areaSourceName   String?       @map("area_source_name") @db.VarChar(200)
+  areaSourceUrl    String?       @map("area_source_url") @db.VarChar(500)
+  roadDistanceKm   Decimal?      @map("road_distance_km") @db.Decimal(8, 2)
+  roadDistanceNote String        @default("") @map("road_distance_note") @db.VarChar(300)
+  sourceName       String        @default("") @map("source_name") @db.VarChar(200)
+  sourceUrl        String        @default("") @map("source_url") @db.VarChar(500)
+  sources          Json
+  verifiedOn       DateTime?     @map("verified_on") @db.Date
+  imageUrl         String        @default("") @map("image_url") @db.VarChar(1000)
+  boundary         Json?
+  markerColor      String        @default("") @map("marker_color") @db.VarChar(16)
+  markerSize       String        @default("md") @map("marker_size") @db.VarChar(4)
+  visible          Boolean       @default(true)
+  priority         Int           @default(5)
+  featured         Boolean       @default(false)
+  isPrimary        Boolean       @default(false) @map("is_primary")
+  status           PublishStatus @default(published)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+  properties       Property[]
+  rentals          Rental[]
+
+  @@index([status, visible, priority])
+  @@map("map_locations")
+}
+
+model MapRoute {
+  id          String        @id @db.VarChar(80)
+  ref         String        @default("") @db.VarChar(20)
+  name        String        @db.VarChar(160)
+  infraStatus String        @default("existing") @map("infra_status") @db.VarChar(24)
+  sourceUrl   String        @default("") @map("source_url") @db.VarChar(500)
+  verifiedOn  DateTime?     @map("verified_on") @db.Date
+  lines       Json
+  visible     Boolean       @default(true)
+  status      PublishStatus @default(published)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("map_routes")
+}
+
+model MapZone {
+  id          String        @id @db.VarChar(80)
+  name        String        @db.VarChar(160)
+  kind        String        @db.VarChar(20)
+  infraStatus String        @default("existing") @map("infra_status") @db.VarChar(24)
+  sourceUrl   String        @default("") @map("source_url") @db.VarChar(500)
+  rings       Json
+  centroid    Json?
+  visible     Boolean       @default(true)
+  status      PublishStatus @default(published)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("map_zones")
+}
+
+model ConnectivityChapter {
+  id              String        @id @default(uuid()) @db.Char(36)
+  n               String        @default("01") @db.VarChar(4)
+  title           String        @db.VarChar(120)
+  text            String        @default("") @db.VarChar(600)
+  facts           Json
+  targetLng       Decimal       @map("target_lng") @db.Decimal(10, 6)
+  targetLat       Decimal       @map("target_lat") @db.Decimal(10, 6)
+  distance        Float         @default(40)
+  polar           Float         @default(40)
+  azimuth         Float         @default(0)
+  mobileDistance  Float         @default(0) @map("mobile_distance")
+  route           Float         @default(0)
+  labels          Json
+  zones           Json
+  focusLocationId String?       @map("focus_location_id") @db.VarChar(80)
+  duration        Float         @default(1)
+  position        Int           @default(0)
+  visible         Boolean       @default(true)
+  status          PublishStatus @default(published)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, position])
+  @@map("connectivity_chapters")
+}
+
+model LandProject {
+  id         String             @id @default(uuid()) @db.Char(36)
+  slug       String             @unique @db.VarChar(191)
+  name       String             @db.VarChar(200)
+  propertyId String?            @map("property_id") @db.Char(36)
+  provenance String             @default("illustrative") @db.VarChar(32)
+  boundary   Json
+  centerLng  Decimal            @map("center_lng") @db.Decimal(10, 7)
+  centerLat  Decimal            @map("center_lat") @db.Decimal(10, 7)
+  camera     Json
+  images     Json
+  isDemo     Boolean            @default(false) @map("is_demo")
+  status     PublishStatus      @default(draft)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+  property   Property?          @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  parcels    LandParcel[]
+  documents  PropertyDocument[]
+
+  @@index([status])
+  @@map("land_projects")
+}
+
+model LandParcel {
+  id                  String      @id @default(uuid()) @db.Char(36)
+  projectId           String      @map("project_id") @db.Char(36)
+  plotNumber          String      @map("plot_number") @db.VarChar(20)
+  ring                Json
+  areaSqm             Decimal     @default(0) @map("area_sqm") @db.Decimal(14, 2)
+  dimensions          String      @default("") @db.VarChar(80)
+  category            String      @default("investment") @db.VarChar(32)
+  priceType           String      @default("on-request") @map("price_type") @db.VarChar(16)
+  pricePkr            Decimal?    @map("price_pkr") @db.Decimal(16, 2)
+  availability        String      @default("available") @db.VarChar(16)
+  roadFrontage        String      @default("") @map("road_frontage") @db.VarChar(120)
+  documentationStatus String      @default("not-provided") @map("documentation_status") @db.VarChar(32)
+  position            Int         @default(0)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+  project             LandProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, plotNumber])
+  @@index([projectId, position])
+  @@map("land_parcels")
+}
+
+/* ============================== Media ============================== */
+
+model MediaAsset {
+  id          String           @id @default(uuid()) @db.Char(36)
+  storagePath String           @unique @map("storage_path") @db.VarChar(191)
+  url         String           @db.VarChar(500)
+  kind        String           @db.VarChar(16) // image | svg | video | model
+  folder      String           @default("images") @db.VarChar(32)
+  mime        String           @db.VarChar(100)
+  sizeBytes   BigInt           @default(0) @map("size_bytes")
+  width       Int?
+  height      Int?
+  variants    Json
+  title       String           @default("") @db.VarChar(200)
+  alt         String           @default("") @db.VarChar(300)
+  category    String           @default("general") @db.VarChar(40)
+  version     Int              @default(1)
+  createdBy   String?          @map("created_by") @db.Char(36)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt   DateTime?        @map("deleted_at") @db.DateTime(3)
+  creator     User?            @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  references  MediaReference[]
+
+  @@index([category])
+  @@index([kind])
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+/// Where each media asset is used — deletion is blocked while references exist.
+model MediaReference {
+  id         String     @id @default(uuid()) @db.Char(36)
+  mediaId    String     @map("media_id") @db.Char(36)
+  entityType String     @map("entity_type") @db.VarChar(40)
+  entityId   String     @map("entity_id") @db.VarChar(191)
+  field      String     @default("") @db.VarChar(80)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  media      MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, entityType, entityId, field])
+  @@index([entityType, entityId])
+  @@map("media_references")
+}
+
+/* ============================== Enquiries ============================== */
+
+model Enquiry {
+  id                 String              @id @default(uuid()) @db.Char(36)
+  name               String              @db.VarChar(120)
+  email              String              @db.VarChar(200)
+  phone              String              @db.VarChar(30)
+  type               String              @db.VarChar(40)
+  propertyRef        String              @default("") @map("property_ref") @db.VarChar(200)
+  message            String              @db.Text
+  status             String              @default("new") @db.VarChar(32)
+  isRead             Boolean             @default(false) @map("is_read")
+  assignedTo         String?             @map("assigned_to") @db.Char(36)
+  notificationStatus String              @default("pending") @map("notification_status") @db.VarChar(20)
+  notificationError  String              @default("") @map("notification_error") @db.VarChar(300)
+  sourcePath         String              @default("") @map("source_path") @db.VarChar(300)
+  ipHash             String              @default("") @map("ip_hash") @db.VarChar(64)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  assignee           User?               @relation("EnquiryAssignee", fields: [assignedTo], references: [id], onDelete: SetNull)
+  notes              EnquiryNote[]
+  assignments        EnquiryAssignment[]
+
+  @@index([status, createdAt])
+  @@index([type])
+  @@index([isRead])
+  @@map("enquiries")
+}
+
+model EnquiryNote {
+  id        String   @id @default(uuid()) @db.Char(36)
+  enquiryId String   @map("enquiry_id") @db.Char(36)
+  authorId  String?  @map("author_id") @db.Char(36)
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+  @@map("enquiry_notes")
+}
+
+model EnquiryAssignment {
+  id         String   @id @default(uuid()) @db.Char(36)
+  enquiryId  String   @map("enquiry_id") @db.Char(36)
+  userId     String?  @map("user_id") @db.Char(36)
+  assignedBy String?  @map("assigned_by") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  enquiry    Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  user       User?    @relation("AssignmentUser", fields: [userId], references: [id], onDelete: SetNull)
+  by         User?    @relation("AssignmentBy", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId])
+  @@map("enquiry_assignments")
+}

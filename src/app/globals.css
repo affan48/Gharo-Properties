@@ -1,0 +1,367 @@
+  @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --color-ink: #071321;
+  --color-ink-2: #0b1b2d;
+  --color-surface: #10243a;
+  --color-deep: #19354c;
+  --color-bone: #eae8e1;
+  --color-mist: #94a3b8;
+  --color-gold: #b9a17c;
+  --color-line: rgba(255, 255, 255, 0.1);
+
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-space-grotesk), ui-monospace, monospace;
+
+  --ease-cine: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  --pad: clamp(1.25rem, 4vw, 4rem);
+  --nav-h: 68px;
+  --space: clamp(4.5rem, 3rem + 7vw, 10rem);
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-bone);
+  -webkit-text-size-adjust: 100%;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: clamp(0.875rem, 0.82rem + 0.2vw, 1.0625rem);
+  line-height: 1.6;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+/* ---------- Typography scale ---------- */
+@utility t-hero {
+  font-family: var(--font-display);
+  font-weight: 300;
+  /* ~36px @320 → ~44px @430 → ~112px @1440 */
+  font-size: clamp(2.25rem, 1rem + 6.6vw, 7.75rem);
+  line-height: 0.95;
+  letter-spacing: -0.042em;
+}
+/* Home hero banner: ~18% smaller than the original desktop scale, 36–42px on phones */
+@utility t-hero-banner {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.25rem, 0.9rem + 6.2vw, 7rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+@utility t-section {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2rem, 1.05rem + 4.4vw, 5.4rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+@utility t-sub {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(1.25rem, 1rem + 1.15vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+@utility t-label {
+  font-family: var(--font-mono);
+  font-size: clamp(0.625rem, 0.6rem + 0.12vw, 0.75rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+@utility t-coord {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pad-x {
+  padding-left: var(--pad);
+  padding-right: var(--pad);
+}
+
+/* Thin architectural grid overlay */
+@utility arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: calc(100% / 12) 100%, 100% 120px;
+}
+
+@utility hairline {
+  border-color: var(--color-line);
+}
+
+/* Masked line reveal */
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+  margin-bottom: -0.06em;
+}
+.line-mask > .line-inner {
+  display: block;
+  will-change: transform;
+}
+
+/* Gold dot marker */
+.gold-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 4px rgba(185, 161, 124, 0.15);
+}
+
+/* Form fields */
+.field {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.85rem 0;
+  color: var(--color-bone);
+  font-size: 1rem;
+  transition: border-color 0.4s var(--ease-cine);
+  border-radius: 0;
+}
+.field::placeholder {
+  color: rgba(148, 163, 184, 0.55);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--color-gold);
+}
+.field[aria-invalid="true"] {
+  border-color: #c97b6b;
+}
+select.field option {
+  background: var(--color-ink-2);
+}
+
+/* Range input */
+input[type="range"].range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1px;
+  background: var(--color-line);
+}
+input[type="range"].range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--color-gold);
+  cursor: pointer;
+}
+input[type="range"].range::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-gold);
+}
+
+/* MapLibre theming */
+.maplibregl-ctrl-attrib {
+  background: rgba(7, 19, 33, 0.75) !important;
+  color: var(--color-mist) !important;
+  font-family: var(--font-mono);
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: var(--color-mist) !important;
+}
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.maplibregl-popup-content {
+  background: var(--color-ink-2) !important;
+  color: var(--color-bone);
+  border: 1px solid var(--color-line);
+  border-radius: 0 !important;
+  padding: 10px 14px !important;
+  font-family: var(--font-sans);
+}
+.maplibregl-popup-tip {
+  border-top-color: var(--color-ink-2) !important;
+  border-bottom-color: var(--color-ink-2) !important;
+}
+
+/* Custom cursor only on fine pointers */
+@media (hover: hover) and (pointer: fine) {
+  html.has-cursor,
+  html.has-cursor a,
+  html.has-cursor button {
+    cursor: none;
+  }
+  html.has-cursor input,
+  html.has-cursor textarea,
+  html.has-cursor select {
+    cursor: auto;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Pre-paint reveal states (only when motion is allowed; see boot script in layout) */
+.motion-ok [data-reveal="line"] .line-inner {
+  transform: translateY(110%);
+}
+.motion-ok [data-reveal="fade"] {
+  opacity: 0;
+  transform: translateY(24px);
+}
+.motion-ok [data-reveal="clip"] {
+  clip-path: inset(100% 0 0 0);
+}
+.intro-pending body {
+  overflow: hidden;
+}
+
+/* Map markers */
+.gp-marker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+.gp-marker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-bone);
+  box-shadow: 0 0 0 3px rgba(7, 19, 33, 0.6);
+  transition: transform 0.4s var(--ease-cine);
+}
+.gp-marker[data-brand] .gp-marker-dot {
+  width: 12px;
+  height: 12px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 5px rgba(185, 161, 124, 0.2), 0 0 0 10px rgba(185, 161, 124, 0.08);
+}
+.gp-marker[data-planned] .gp-marker-dot {
+  background: transparent;
+  border: 1px dashed var(--color-gold);
+}
+.gp-marker-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(234, 232, 225, 0.85);
+  text-shadow: 0 1px 6px rgba(7, 19, 33, 0.95);
+  white-space: nowrap;
+}
+.gp-marker[data-brand] .gp-marker-label,
+.gp-marker.is-active .gp-marker-label,
+.gp-marker:hover .gp-marker-label {
+  color: var(--color-gold);
+}
+.gp-marker.is-active .gp-marker-dot,
+.gp-marker:hover .gp-marker-dot {
+  transform: scale(1.4);
+}
+.gp-prop {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.gp-prop span {
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  background: var(--color-gold);
+  outline: 1px solid rgba(7, 19, 33, 0.8);
+  transition: transform 0.4s var(--ease-cine);
+}
+.gp-prop[data-status="sold"] span {
+  background: #4b5b6e;
+}
+.gp-prop[data-status="under-offer"] span {
+  background: var(--color-mist);
+}
+.gp-prop:hover span {
+  transform: rotate(45deg) scale(1.4);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --nav-h: 76px;
+  }
+}
+/* Admin-selectable section rhythm and button shape */
+html[data-spacing="compact"] {
+  --space: clamp(3.5rem, 2.5rem + 5vw, 7rem);
+}
+html[data-spacing="airy"] {
+  --space: clamp(5.5rem, 3.5rem + 9vw, 13rem);
+}
+@utility py-section {
+  padding-top: var(--space);
+  padding-bottom: var(--space);
+}
+html[data-buttons="square"] .rounded-full.t-label {
+  border-radius: 2px;
+}
+/* Mobile safety: never allow sideways scrolling */
+html,
+body {
+  max-width: 100%;
+}
